@@ -72,6 +72,23 @@ class PagesTest extends AppWebTestCase
         self::assertSelectorExists('textarea#profile_form_bio[data-submit-on-enter]');
     }
 
+    public function testLinkPreviewMetaTags(): void
+    {
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('Album/List — Critiques d\'albums', $crawler->filter('meta[property="og:title"]')->attr('content'));
+        self::assertSame('http://localhost/images/og-image.png', $crawler->filter('meta[property="og:image"]')->attr('content'));
+        self::assertSame('summary_large_image', $crawler->filter('meta[name="twitter:card"]')->attr('content'));
+
+        $user = $this->createUser('melomane');
+        $user->setBio("Fan de post-rock.\nEt de jazz.");
+        $this->em()->flush();
+        $crawler = $this->client->request('GET', '/user/melomane');
+
+        self::assertSame('Discothèque de melomane · Album/List', $crawler->filter('meta[property="og:title"]')->attr('content'));
+        self::assertSame('Fan de post-rock. Et de jazz.', $crawler->filter('meta[property="og:description"]')->attr('content'));
+    }
+
     public function testKeyboardSkipLinkIsPresent(): void
     {
         $this->client->request('GET', '/');

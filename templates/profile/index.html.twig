@@ -2,6 +2,17 @@
 
 {% block title %}Profil de {{ user.username }}{% endblock %}
 
+{% block og_title %}Discothèque de {{ user.username }} · Album/List{% endblock %}
+
+{% block meta_description %}
+    {%- if user.bio -%}
+        {%- set bio = user.bio|replace({"\n": ' '}) -%}
+        {{ bio|length > 160 ? bio|slice(0, 159) ~ '…' : bio }}
+    {%- else -%}
+        Les critiques d'albums de {{ user.username }} sur Album/List.
+    {%- endif -%}
+{% endblock %}
+
 {% block body %}
     <div class="container page">
         {% set isOwner = app.user and app.user.id == user.id %}
