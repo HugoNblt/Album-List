@@ -14,12 +14,14 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * E-mails de sécurité du compte (HTML aux couleurs de l'app + version texte).
  * L'expéditeur est fixé globalement (MAILER_SENDER, config/packages/mailer.yaml).
  * Les envois sont synchrones : une panne du fournisseur lève une TransportExceptionInterface.
+ * Rien n'est envoyé aux adresses provisoires des comptes bêta (elles n'existent pas : rebonds chez Brevo).
  */
 class AccountMailer
 {
     public function __construct(
         private MailerInterface $mailer,
         private UrlGeneratorInterface $urlGenerator,
+        private PlaceholderEmailChecker $placeholderEmails,
     ) {
     }
 
@@ -128,6 +130,12 @@ class AccountMailer
      */
     private function send(TemplatedEmail $email): void
     {
+        foreach ($email->getTo() as $to) {
+            if ($this->placeholderEmails->isPlaceholder($to->getAddress())) {
+                return;
+            }
+        }
+
         $this->mailer->send($email);
     }
 

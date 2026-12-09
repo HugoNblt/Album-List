@@ -18,6 +18,9 @@ parameters:
     app.email_change_lifetime: 86400      # confirmation de la nouvelle adresse : 24 heures
     # Délai minimal entre deux envois du lien de confirmation d'adresse (secondes)
     app.email_resend_delay: 900
+    # Domaines des adresses provisoires des comptes bêta (user1@exemple.fr…) : aucun e-mail n'y est envoyé,
+    # le premier changement d'adresse est immédiat et le changement de mot de passe attend une vraie adresse
+    app.placeholder_email_domains: ['exemple.fr']
 
 services:
     # default configuration for services in *this* file

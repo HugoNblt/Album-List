@@ -12,6 +12,7 @@ use App\Service\AccountDeleter;
 use App\Service\AccountMailer;
 use App\Service\AvatarUploader;
 use App\Service\EmailChangeManager;
+use App\Service\PlaceholderEmailChecker;
 use App\Util\SearchQuery;
 use App\Util\TextSanitizer;
 use Doctrine\ORM\EntityManagerInterface;
@@ -37,6 +38,7 @@ class ProfileController extends AbstractController
     public function __construct(
         private AccountDeleter $accountDeleter,
         private EmailChangeManager $emailChangeManager,
+        private PlaceholderEmailChecker $placeholderEmails,
     ) {
     }
 
@@ -126,6 +128,7 @@ class ProfileController extends AbstractController
     #[Route('/profile/email', name: 'app_profile_email', methods: ['POST'])]
     public function changeEmail(
         Request $request,
+        EntityManagerInterface $em,
         LoggerInterface $logger,
         #[Autowire(service: 'limiter.account_settings')] RateLimiterFactoryInterface $settingsLimiter
     ): Response {
@@ -154,6 +157,20 @@ class ProfileController extends AbstractController
                 $emailForm->get('newEmail')->addError(new FormError('C\'est déjà ton adresse actuelle.'));
             } elseif ($this->emailChangeManager->isEmailTaken($newEmail)) {
                 $emailForm->get('newEmail')->addError(new FormError('Cette adresse est déjà utilisée.'));
+            } elseif ($this->placeholderEmails->isPlaceholder($newEmail)) {
+                $emailForm->get('newEmail')->addError(new FormError('Saisis une adresse e-mail réelle.'));
+            } elseif ($this->placeholderEmails->isPlaceholder($user->getEmail())) {
+                // Compte bêta à adresse provisoire : impossible de prévenir l'ancienne adresse ou d'attendre une
+                // confirmation venant d'elle, le premier changement est donc immédiat
+                $this->emailChangeManager->removePending($user);
+                $user->setEmail($newEmail);
+                $em->flush();
+                $this->addFlash('success', sprintf(
+                    'Adresse enregistrée : connecte-toi désormais avec %s. Tu peux maintenant changer ton mot de passe.',
+                    $newEmail,
+                ));
+
+                return $this->redirectToRoute('app_profile_edit');
             } else {
                 try {
                     $pending = $this->emailChangeManager->request($user, $newEmail);
@@ -248,6 +265,13 @@ class ProfileController extends AbstractController
             return $this->redirectToRoute('app_login');
         }
 
+        // Adresse provisoire de bêta : l'alerte et le « mot de passe oublié » n'arriveraient nulle part
+        if ($this->placeholderEmails->isPlaceholder($user->getEmail())) {
+            $this->addFlash('error', 'Change d\'abord ton adresse e-mail : ton adresse actuelle est provisoire.');
+
+            return $this->redirectToRoute('app_profile_edit');
+        }
+
         $passwordForm = $this->createPasswordForm();
         $passwordForm->handleRequest($request);
 
@@ -323,6 +347,7 @@ class ProfileController extends AbstractController
             'emailForm' => $emailForm ?? $this->createEmailForm(),
             'passwordForm' => $passwordForm ?? $this->createPasswordForm(),
             'pendingEmailChange' => $this->emailChangeManager->findPending($user),
+            'hasPlaceholderEmail' => $this->placeholderEmails->isPlaceholder($user->getEmail()),
             'reviewCount' => $this->accountDeleter->countReviews($user),
         ], $status === Response::HTTP_OK ? null : new Response('', $status));
     }

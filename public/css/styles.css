@@ -2089,6 +2089,10 @@ form[aria-busy="true"]::before {
     line-height: 1.5;
 }
 
+.settings-pending__text--last {
+    margin-bottom: 0;
+}
+
 .settings-pending__actions {
     display: flex;
     flex-wrap: wrap;
