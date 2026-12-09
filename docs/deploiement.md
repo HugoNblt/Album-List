@@ -537,6 +537,101 @@ et transmets-le au testeur par un canal privé. La connexion se fait avec l'**e-
 sudo -u albumlist rm -rf /var/www/album-list/releases/attente
 ```
 
+## Phase 4 — E-mails (Brevo)
+
+Depuis la version 1.2.0, l'app envoie des e-mails : lien « mot de passe oublié », confirmation d'une nouvelle adresse,
+alertes de sécurité. Ils partent par le serveur SMTP de **Brevo**, avec l'expéditeur
+`Album/List <no-reply@album-list.hugonoblot.fr>` (variable `MAILER_SENDER` du `.env`).
+
+> **À faire avant de déployer la 1.2.0.** Sans `MAILER_DSN` sur le serveur, la valeur par défaut `null://null`
+> s'applique : l'app fonctionne mais **aucun e-mail ne part** (aucune erreur visible non plus).
+
+### 4.1 Compte Brevo et domaine d'envoi
+
+1. Crée un compte sur https://www.brevo.com (offre gratuite : 300 e-mails par jour).
+2. Menu **Expéditeurs, domaines et IP dédiées → Domaines → Ajouter un domaine** : `album-list.hugonoblot.fr`.
+   Choisis l'authentification manuelle (« je m'en occupe moi-même ») : Brevo affiche les enregistrements DNS à créer
+   (code de vérification Brevo, DKIM, DMARC).
+3. Laisse la page ouverte et passe à 4.2.
+
+**Pourquoi un sous-domaine :** la réputation d'envoi de l'app est séparée de celle de `hugonoblot.fr`.
+**Pourquoi l'authentification (DKIM, DMARC) :** sans elle, Gmail et Outlook classent les messages en indésirables,
+voire les refusent. Elle permet aussi d'utiliser `no-reply@…` sans boîte mail réelle derrière.
+
+### 4.2 Enregistrements DNS chez OVH
+
+OVH → **Web Cloud → Noms de domaine → hugonoblot.fr → Zone DNS → Ajouter une entrée**, pour **chaque** enregistrement
+affiché par Brevo, en recopiant exactement le type (TXT ou CNAME) et la valeur.
+
+Le champ « Sous-domaine » d'OVH attend le nom **sans** `.hugonoblot.fr` à la fin :
+
+| Brevo affiche le nom… | Dans OVH, sous-domaine = |
+|---|---|
+| `album-list.hugonoblot.fr` | `album-list` |
+| `brevo1._domainkey.album-list.hugonoblot.fr` | `brevo1._domainkey.album-list` |
+| `_dmarc.album-list.hugonoblot.fr` | `_dmarc.album-list` |
+
+- Pour un CNAME, OVH veut une cible qui se termine par un point (ex. `b1.album-list-hugonoblot-fr.dkim.brevo.com.`) : ajoute-le s'il manque.
+- Il existe déjà une entrée **A** `album-list` (le site) : c'est normal, un TXT peut coexister avec elle ; un CNAME **sur `album-list` lui-même** non (les CNAME DKIM portent sur `…._domainkey.album-list`, pas de conflit).
+- La propagation prend de quelques minutes à quelques heures. Vérifie depuis le VPS :
+
+```bash
+dig +short TXT album-list.hugonoblot.fr
+dig +short TXT _dmarc.album-list.hugonoblot.fr
+```
+
+Puis, dans Brevo, clique sur **Authentifier ce domaine** : toutes les lignes doivent passer au vert.
+
+### 4.3 Clé SMTP
+
+Brevo → menu du compte → **SMTP et API → onglet SMTP → Générer une nouvelle clé SMTP** (nomme-la `album-list-prod`).
+Note l'**identifiant** (de la forme `xxxxxx@smtp-brevo.com`) et la **clé** : elle n'est affichée qu'une fois.
+
+### 4.4 Configuration sur le serveur
+
+Vérifie d'abord que le VPS peut joindre Brevo sur le port 587 :
+
+```bash
+timeout 5 bash -c '</dev/tcp/smtp-relay.brevo.com/587' && echo "port 587 ouvert"
+```
+
+Ajoute ensuite dans `shared/.env.local` :
+
+```bash
+sudo -u albumlist nano /var/www/album-list/shared/.env.local
+```
+
+```dotenv
+# E-mails : SMTP Brevo. Le @ de l'identifiant s'écrit %40 dans l'URL.
+MAILER_DSN=smtp://xxxxxx%40smtp-brevo.com:LA_CLE_SMTP@smtp-relay.brevo.com:587
+# Adresse publique du site (liens absolus générés hors requête)
+DEFAULT_URI=https://album-list.hugonoblot.fr
+```
+
+> Si la clé contient des caractères spéciaux (`/`, `+`, `@`, `:`…), encode-les aussi : `php -r 'echo rawurlencode("LA_CLE");'`.
+
+Vide le cache de l'app et recharge PHP-FPM pour que la nouvelle configuration soit prise en compte :
+
+```bash
+cd /var/www/album-list/current && sudo -u albumlist php bin/console cache:clear && sudo systemctl reload php8.2-fpm
+```
+
+### 4.5 Tester l'envoi
+
+```bash
+cd /var/www/album-list/current
+sudo -u albumlist php bin/console mailer:test ton.adresse@exemple.fr --from="no-reply@album-list.hugonoblot.fr" --subject="Test Album/List"
+```
+
+- Message reçu : c'est bon. Regarde aussi les indésirables.
+- Erreur `535 Authentication failed` : identifiant ou clé faux (ou `@` non encodé en `%40`).
+- Erreur de connexion / délai dépassé : port 587 bloqué (voir 4.4).
+- Pour noter la délivrabilité : envoie un test à l'adresse donnée par https://www.mail-tester.com (objectif ≥ 9/10).
+
+Enfin, sur le site : « Mot de passe oublié ? » avec ton adresse, et vérifie le lien reçu.
+En cas de souci, les échecs d'envoi sont journalisés dans `shared/var/log/prod-AAAA-MM-JJ.log`
+(« non envoyé ») ; Brevo garde aussi l'historique de chaque e-mail (**Transactionnel → Logs**).
+
 ---
 
 ## Au quotidien
@@ -547,6 +642,7 @@ sudo -u albumlist rm -rf /var/www/album-list/releases/attente
 | Revenir à la version précédente | Sur le VPS : `cd /var/www/album-list && ls releases`, puis `sudo -u albumlist ln -sfn /var/www/album-list/releases/<N-1> current && sudo systemctl reload php8.2-fpm` (ou `vendor/bin/dep rollback` depuis un poste qui a la clé SSH) |
 | Voir les erreurs de l'app | `tail -f /var/www/album-list/shared/var/log/prod.log` |
 | Voir les erreurs Apache / PHP | `sudo tail -f /var/log/apache2/album-list-error.log` et `/var/www/album-list/shared/var/log/php-error.log` |
+| Voir les e-mails envoyés / refusés | Brevo → Transactionnel → Logs |
 | Rouvrir les inscriptions | `APP_REGISTRATION_ENABLED=1` dans `shared/.env.local`, puis `cd current && sudo -u albumlist php bin/console cache:clear` |
 
 > Attention au retour arrière : si la version annulée contenait une migration de base de données, la base reste migrée.
