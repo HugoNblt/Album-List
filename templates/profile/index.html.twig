@@ -51,6 +51,17 @@
             </div>
         </section>
 
+        {# Brouillons : visibles uniquement par le propriétaire #}
+        {% if drafts is not empty %}
+            <section class="drafts-section" id="brouillons" aria-labelledby="drafts-title">
+                <div class="section-head">
+                    <h2 class="section-title section-title--sm" id="drafts-title">Brouillons</h2>
+                    <p class="eyebrow">{{ '%02d'|format(drafts|length) }} en cours · visibles par toi seul</p>
+                </div>
+                {{ include('draft/_list.html.twig', { drafts: drafts, withDelete: true }) }}
+            </section>
+        {% endif %}
+
         {# Formulaire de recherche interne au profil #}
         <form method="GET" action="{{ path('app_profile_show', { username: user.username }) }}" class="search-block profile-search" role="search">
             <div class="search-block__field">

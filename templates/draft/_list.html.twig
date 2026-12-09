@@ -1,0 +1,30 @@
+{#
+    Liste de brouillons. Paramètres : drafts, withDelete (bouton « Supprimer », false dans la modale).
+    « Reprendre » ouvre la modale d'écriture de l'album, pré-remplie avec le brouillon.
+#}
+<ul class="draft-list">
+    {% for draft in drafts %}
+        <li class="draft-item">
+            <img src="{{ draft.album.coverImage|default(asset('images/cover-placeholder.svg')) }}" alt="" class="cover" loading="lazy">
+            <div class="draft-item__info">
+                <strong class="draft-item__title">{{ draft.album.title }}</strong>
+                <span class="draft-item__artist">{{ draft.album.artist }}</span>
+                <span class="draft-item__meta">
+                    {{ draft.rating ? draft.rating ~ '/10' : 'Sans note' }} · modifié le {{ draft.updatedAt|date('d/m/Y') }}
+                </span>
+                {% if draft.content %}
+                    <span class="draft-item__excerpt">{{ draft.content|length > 140 ? draft.content|slice(0, 140) ~ '…' : draft.content }}</span>
+                {% endif %}
+            </div>
+            <div class="draft-item__actions">
+                <button type="button" class="btn btn--accent btn-choose-album" data-spotify-id="{{ draft.album.spotifyId }}">Reprendre</button>
+                {% if withDelete|default(false) %}
+                    <form method="post" action="{{ path('app_draft_delete', { id: draft.id }) }}" data-confirm="Supprimer le brouillon sur « {{ draft.album.title }} » ?">
+                        <input type="hidden" name="_token" value="{{ csrf_token('delete_draft' ~ draft.id) }}">
+                        <button type="submit" class="btn">Supprimer</button>
+                    </form>
+                {% endif %}
+            </div>
+        </li>
+    {% endfor %}
+</ul>

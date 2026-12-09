@@ -88,6 +88,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        // --- 3.2 bis. Recherche sans résultat : écrire la première critique (recherche Spotify pré-remplie) ---
+        const btnWriteFromSearch = e.target.closest('.btn-write-from-search');
+        if (btnWriteFromSearch && reviewModal) {
+            if (modalTitle) modalTitle.innerText = 'Nouvelle critique';
+            openModal(reviewModal);
+            loadModalContent(`/modal/search-results?q=${encodeURIComponent(btnWriteFromSearch.dataset.q || '')}`);
+            return;
+        }
+
         // --- 3.3. Bouton Retour dans la recherche ---
         if (e.target.id === 'btn-back-search') {
             if (modalTitle) modalTitle.innerText = 'Nouvelle critique';
@@ -194,13 +203,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (e.target.id === 'modal-write-form' || e.target.id === 'modal-edit-form') {
             e.preventDefault();
+            // « Brouillon » : la note et le texte sont facultatifs
+            const submitter = e.submitter || null;
+            const isDraft = Boolean(submitter && submitter.classList.contains('btn-save-draft'));
             const ratingInput = e.target.querySelector('.rating-input');
-            if (ratingInput && !ratingInput.value) {
+            if (!isDraft && ratingInput && !ratingInput.value) {
                 const errors = e.target.querySelector('.star-field .form-errors');
                 if (errors) errors.textContent = 'Choisis une note.';
                 return;
             }
-            handleAjaxFormPost(e.target);
+            handleAjaxFormPost(e.target, submitter);
         }
     });
 
@@ -285,6 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem(draftKey(form), JSON.stringify({
                 content: content ? content.value : '',
                 rating: rating ? rating.value : '',
+                savedAt: Date.now(),
             }));
         } catch (err) {
             // Stockage indisponible (navigation privée…) : pas de brouillon, sans bloquer l'écriture
@@ -303,6 +316,14 @@ document.addEventListener('DOMContentLoaded', () => {
             draft = JSON.parse(localStorage.getItem(draftKey(form)) || 'null');
         } catch (err) { /* stockage indisponible ou brouillon illisible */ }
         if (!draft || (!draft.content && !draft.rating)) return;
+
+        // Un brouillon enregistré sur le serveur plus récent (ex. depuis un autre appareil) l'emporte
+        const serverDraftAt = Number(form.dataset.serverDraftAt || 0) * 1000;
+        if (serverDraftAt && (!draft.savedAt || draft.savedAt <= serverDraftAt)) {
+            clearDraft(form);
+            return;
+        }
+        form.querySelector('.draft-note')?.remove();
 
         const content = form.querySelector('textarea');
         const field = form.querySelector('.star-field');
@@ -455,18 +476,21 @@ document.addEventListener('DOMContentLoaded', () => {
             });
     }
 
-    function setFormBusy(form, busy) {
-        const submit = form.querySelector('[type="submit"]');
+    // Bouton cliqué : roue + libellé de chargement ; tous les boutons d'envoi sont bloqués pendant l'envoi
+    function setFormBusy(form, busy, submitter = null) {
+        const buttons = [...form.querySelectorAll('[type="submit"]')];
+        const submit = submitter || buttons.find((b) => !b.classList.contains('btn-save-draft')) || buttons[0];
         form.dataset.submitting = busy ? 'true' : '';
         form.setAttribute('aria-busy', String(busy));
+        buttons.forEach((b) => { b.disabled = busy; });
         if (!submit) return;
         if (busy) {
+            const label = submit.classList.contains('btn-save-draft') ? 'Enregistrement…' : 'Publication…';
             submit.dataset.label = submit.textContent;
-            submit.innerHTML = '<span class="spinner" aria-hidden="true"></span> Publication…';
+            submit.innerHTML = `<span class="spinner" aria-hidden="true"></span> ${label}`;
         } else if (submit.dataset.label) {
             submit.textContent = submit.dataset.label;
         }
-        submit.disabled = busy;
     }
 
     function showFormAlert(form, message) {
@@ -480,12 +504,15 @@ document.addEventListener('DOMContentLoaded', () => {
         alert.textContent = message;
     }
 
-    function handleAjaxFormPost(form) {
+    function handleAjaxFormPost(form, submitter = null) {
         // Empêche les envois multiples (double clic / spam du bouton)
         if (form.dataset.submitting === 'true') return;
-        setFormBusy(form, true);
 
+        // Le nom du bouton cliqué (ex. save_draft) doit faire partie des données envoyées
         const formData = new FormData(form);
+        if (submitter && submitter.name) formData.append(submitter.name, submitter.value);
+        setFormBusy(form, true, submitter);
+
         fetch(form.action, {
             method: 'POST',
             body: formData,
@@ -508,12 +535,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.location.href = data.redirect;
                 return;
             }
-            setFormBusy(form, false);
+            setFormBusy(form, false, submitter);
             showFormAlert(form, data.message || 'La publication a échoué, réessaie.');
         })
         .catch((err) => {
             console.error('Erreur traitement formulaire AJAX :', err);
-            setFormBusy(form, false);
+            setFormBusy(form, false, submitter);
             showFormAlert(form, 'Connexion impossible, vérifie ton réseau et réessaie.');
         });
     }

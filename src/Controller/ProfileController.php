@@ -13,6 +13,7 @@ use App\Service\AccountMailer;
 use App\Service\AvatarUploader;
 use App\Service\EmailChangeManager;
 use App\Service\PlaceholderEmailChecker;
+use App\Service\ReviewDrafts;
 use App\Util\SearchQuery;
 use App\Util\TextSanitizer;
 use Doctrine\ORM\EntityManagerInterface;
@@ -393,7 +394,8 @@ class ProfileController extends AbstractController
     public function show(
         #[MapEntity(mapping: ['username' => 'username'])] User $user,
         Request $request,
-        ReviewRepository $reviewRepository
+        ReviewRepository $reviewRepository,
+        ReviewDrafts $reviewDrafts
     ): Response {
         $q = SearchQuery::normalize($request->query->get('q'));
 
@@ -406,6 +408,8 @@ class ProfileController extends AbstractController
             'reviews' => $reviews,
             'q' => $q,
             'stats' => $reviewRepository->getUserStats($user),
+            // Brouillons : visibles uniquement par le propriétaire du profil
+            'drafts' => $this->getUser() instanceof User && $this->getUser()->getId() === $user->getId() ? $reviewDrafts->listFor($user) : [],
         ]);
     }
 }

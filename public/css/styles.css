@@ -459,6 +459,22 @@ a.site-footer__link {
     text-align: center;
 }
 
+/* Recherche sans résultat : proposer d'écrire la première critique */
+.empty-state__action {
+    max-width: 100%;
+    min-height: 48px;
+    margin-top: 16px;
+    white-space: normal;
+}
+
+.empty-state__hint {
+    margin-top: 12px;
+}
+
+.empty-state__hint a {
+    color: var(--accent);
+}
+
 /* ==========================================================================
    7. RECHERCHE (« Fouiller le bac »)
    ========================================================================== */
@@ -510,11 +526,6 @@ a.site-footer__link {
     min-height: 52px;
 }
 
-.search-block--hero {
-    padding-bottom: 32px;
-    border-bottom: 1px solid var(--line);
-}
-
 @media (min-width: 768px) {
     .search-block {
         gap: 16px 24px;
@@ -532,10 +543,6 @@ a.site-footer__link {
     .search-block__actions .btn {
         min-height: 56px;
         padding: 0 28px;
-    }
-
-    .search-block--hero {
-        padding-bottom: 56px;
     }
 }
 
@@ -568,6 +575,64 @@ a.site-footer__link {
     .section-head {
         margin: 48px 0 40px;
     }
+}
+
+/* Accueil : titre à gauche ; compteur + recherche compacte à droite (en dessous sur mobile) */
+.home-head {
+    align-items: flex-end;
+}
+
+.home-head__side {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (min-width: 768px) {
+    .home-head__side {
+        flex: 0 1 460px;
+        align-items: flex-end;
+    }
+}
+
+.search-compact {
+    display: flex;
+    width: 100%;
+}
+
+.search-compact__input {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-radius: 0;
+    background: var(--field);
+    color: var(--text);
+    font-size: 1rem; /* ≥16px : évite le zoom automatique sur iOS */
+}
+
+.search-compact__input::placeholder {
+    color: var(--placeholder);
+}
+
+.search-compact__input:focus {
+    border-color: var(--accent);
+}
+
+.search-compact .btn {
+    min-height: 48px;
+    padding: 0 16px;
+}
+
+.search-compact__reset {
+    border-left: 0;
+}
+
+.section-head--tight {
+    margin-top: 0;
 }
 
 /* Profils trouvés */
@@ -1713,6 +1778,11 @@ a.site-footer__link {
     min-height: 52px;
 }
 
+/* Trois boutons (Retour, Brouillon, Publier) : marges intérieures réduites sur mobile */
+.modal-actions .btn {
+    padding: 0 14px;
+}
+
 @media (min-width: 768px) {
     .modal-actions {
         margin: 24px -24px -24px;
@@ -2279,6 +2349,106 @@ form[aria-busy="true"]::before {
 }
 
 /* Bandeau « brouillon restauré » en haut du formulaire de critique */
+/* Brouillons enregistrés (profil + modale « + Critique ») */
+.drafts-section {
+    margin-bottom: 8px;
+}
+
+.draft-list {
+    margin: 0 0 24px;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+}
+
+.draft-item {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.draft-item .cover {
+    width: 56px;
+}
+
+.draft-item__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.draft-item__title {
+    font-stretch: 75%;
+    font-weight: 800;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.draft-item__artist {
+    color: var(--text-2);
+}
+
+.draft-item__meta {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+}
+
+.draft-item__excerpt {
+    margin-top: 4px;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.draft-item__actions {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 8px;
+}
+
+@media (min-width: 768px) {
+    .draft-item {
+        grid-template-columns: 72px 1fr auto;
+        align-items: center;
+    }
+
+    .draft-item .cover {
+        width: 72px;
+    }
+
+    .draft-item__actions {
+        grid-column: auto;
+    }
+}
+
+.modal-drafts {
+    margin-top: 24px;
+}
+
+.modal-drafts .eyebrow {
+    margin-bottom: 8px;
+}
+
+/* La modale est étroite : actions toujours sous le texte */
+.modal-drafts .draft-item {
+    grid-template-columns: 56px 1fr;
+}
+
+.modal-drafts .draft-item .cover {
+    width: 56px;
+}
+
+.modal-drafts .draft-item__actions {
+    grid-column: 1 / -1;
+}
+
 .draft-note {
     margin-bottom: 16px;
     padding: 10px 14px;

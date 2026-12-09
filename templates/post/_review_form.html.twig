@@ -1,4 +1,7 @@
-{# Formulaire commun écriture / édition. Paramètres : form, album, formId, submitLabel, secondary ('back' | 'cancel') #}
+{#
+    Formulaire commun écriture / édition. Paramètres : form, album, formId, submitLabel, secondary ('back' | 'cancel'),
+    allowDraft (bouton « Brouillon », écriture uniquement), draft (brouillon serveur repris, ou null).
+#}
 <div class="modal-album">
     {% if album %}
         <img src="{{ album.coverImage ?: asset('images/cover-placeholder.svg') }}" alt="Pochette de {{ album.title }}" class="cover">
@@ -12,7 +15,16 @@
     {% endif %}
 </div>
 
-{{ form_start(form, { attr: { id: formId, class: 'review-form', novalidate: 'novalidate' } }) }}
+{{ form_start(form, { attr: {
+    id: formId,
+    class: 'review-form',
+    novalidate: 'novalidate',
+    'data-server-draft-at': draft|default(null) ? draft.updatedAt|date('U') : '',
+} }) }}
+    {% if draft|default(null) %}
+        <p class="draft-note" role="status">Brouillon du {{ draft.updatedAt|date('d/m/Y à H:i') }} repris.</p>
+    {% endif %}
+
     {# Note : sélecteur d'étoiles qui alimente le champ caché « rating » #}
     <fieldset class="rating-field star-field">
         <legend class="eyebrow">Ta note — moitié gauche d'une étoile = demi-étoile, ou flèches du clavier</legend>
@@ -46,6 +58,10 @@
             <button type="button" id="btn-back-search" class="btn">← Retour</button>
         {% else %}
             <button type="button" class="btn" data-close-dialog="review-modal">Annuler</button>
+        {% endif %}
+        {% if allowDraft|default(false) %}
+            {# Note et texte facultatifs : le JS ne bloque pas l'envoi sans note #}
+            <button type="submit" name="save_draft" value="1" class="btn btn-save-draft" formnovalidate>Brouillon</button>
         {% endif %}
         <button type="submit" class="btn btn--accent">{{ submitLabel }}</button>
     </div>
