@@ -4,14 +4,18 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Form\ChangeEmailFormType;
+use App\Form\ChangePasswordFormType;
 use App\Form\ProfileFormType;
+use App\Repository\ResetPasswordRequestRepository;
 use App\Repository\ReviewRepository;
-use App\Repository\UserRepository;
 use App\Service\AccountDeleter;
+use App\Service\AccountMailer;
 use App\Service\AvatarUploader;
+use App\Service\EmailChangeManager;
 use App\Util\SearchQuery;
 use App\Util\TextSanitizer;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -22,6 +26,7 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
@@ -29,6 +34,12 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 
 class ProfileController extends AbstractController
 {
+    public function __construct(
+        private AccountDeleter $accountDeleter,
+        private EmailChangeManager $emailChangeManager,
+    ) {
+    }
+
     #[Route('/profile', name: 'app_profile')]
     public function profile(): Response
     {
@@ -49,7 +60,6 @@ class ProfileController extends AbstractController
         EntityManagerInterface $em,
         Security $security,
         AvatarUploader $avatarUploader,
-        AccountDeleter $accountDeleter,
         #[Autowire('%app.avatar_dir%')] string $avatarDir
     ): Response {
         /** @var User|null $user */
@@ -81,7 +91,7 @@ class ProfileController extends AbstractController
                     $em->refresh($user);
                     $form->get('avatarFile')->addError(new FormError('Impossible de lire cette image, essaie avec un autre fichier.'));
 
-                    return $this->renderEditPage($user, $form, $this->createEmailForm(), $accountDeleter);
+                    return $this->renderEditPage($user, profileForm: $form);
                 }
             } elseif ($form->get('removeAvatar')->getData()) {
                 $user->setAvatar(null);
@@ -105,19 +115,18 @@ class ProfileController extends AbstractController
             ]);
         }
 
-        return $this->renderEditPage($user, $form, $this->createEmailForm(), $accountDeleter);
+        return $this->renderEditPage($user, profileForm: $form);
     }
 
     /**
-     * Changement d'adresse e-mail (identifiant de connexion) : mot de passe actuel redemandé,
+     * Demande de changement d'adresse e-mail (identifiant de connexion) : mot de passe actuel redemandé,
      * tentatives limitées pour empêcher de deviner le mot de passe depuis une session ouverte.
+     * L'adresse ne change qu'après le clic sur le lien envoyé à la nouvelle adresse (EmailChangeController).
      */
     #[Route('/profile/email', name: 'app_profile_email', methods: ['POST'])]
     public function changeEmail(
         Request $request,
-        EntityManagerInterface $em,
-        UserRepository $userRepository,
-        AccountDeleter $accountDeleter,
+        LoggerInterface $logger,
         #[Autowire(service: 'limiter.account_settings')] RateLimiterFactoryInterface $settingsLimiter
     ): Response {
         $user = $this->getUser();
@@ -132,30 +141,146 @@ class ProfileController extends AbstractController
             return $this->redirectToRoute('app_profile_edit');
         }
 
-        $status = Response::HTTP_OK;
-
         if (!$settingsLimiter->create('user_' . $user->getId())->consume()->isAccepted()) {
             $emailForm->addError(new FormError('Trop de tentatives : réessaie dans quelques minutes.'));
-            $status = Response::HTTP_TOO_MANY_REQUESTS;
-        } elseif ($emailForm->isValid()) {
+
+            return $this->renderEditPage($user, emailForm: $emailForm, status: Response::HTTP_TOO_MANY_REQUESTS);
+        }
+
+        if ($emailForm->isValid()) {
             $newEmail = mb_strtolower((string) TextSanitizer::line($emailForm->get('newEmail')->getData()));
 
             if ($newEmail === $user->getEmail()) {
                 $emailForm->get('newEmail')->addError(new FormError('C\'est déjà ton adresse actuelle.'));
-            } elseif ($userRepository->findOneBy(['email' => $newEmail])) {
+            } elseif ($this->emailChangeManager->isEmailTaken($newEmail)) {
                 $emailForm->get('newEmail')->addError(new FormError('Cette adresse est déjà utilisée.'));
             } else {
-                $user->setEmail($newEmail);
-                $em->flush();
-                $this->addFlash('success', 'Adresse e-mail mise à jour : utilise-la désormais pour te connecter.');
+                try {
+                    $pending = $this->emailChangeManager->request($user, $newEmail);
+                    $this->addFlash('success', sprintf(
+                        'Lien de confirmation envoyé à %s (valable %s). Ton adresse changera quand tu l\'auras ouvert.',
+                        $newEmail,
+                        AccountMailer::validity($pending->getExpiresAt()),
+                    ));
 
-                return $this->redirectToRoute('app_profile_edit');
+                    return $this->redirectToRoute('app_profile_edit');
+                } catch (TransportExceptionInterface $e) {
+                    $logger->error('E-mail de confirmation non envoyé : {message}', ['message' => $e->getMessage()]);
+                    $emailForm->addError(new FormError('L\'e-mail de confirmation n\'a pas pu être envoyé. Réessaie dans quelques minutes.'));
+                }
             }
         }
 
-        $profileForm = $this->createForm(ProfileFormType::class, $user);
+        return $this->renderEditPage($user, emailForm: $emailForm);
+    }
 
-        return $this->renderEditPage($user, $profileForm, $emailForm, $accountDeleter, $status);
+    /**
+     * Renvoi du lien de confirmation de la nouvelle adresse (au plus un toutes les 15 minutes).
+     */
+    #[Route('/profile/email/resend', name: 'app_profile_email_resend', methods: ['POST'])]
+    public function resendEmailConfirmation(Request $request, LoggerInterface $logger): Response
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $pending = $this->emailChangeManager->findPending($user);
+
+        if (!$this->isCsrfTokenValid('email_change_resend', $request->request->getString('_token'))) {
+            $this->addFlash('error', 'La demande a expiré, recharge la page et réessaie.');
+        } elseif (!$pending) {
+            $this->addFlash('error', 'Aucun changement d\'adresse en attente.');
+        } elseif (($wait = $this->emailChangeManager->secondsBeforeResend($pending)) > 0) {
+            $this->addFlash('error', sprintf('Un lien vient d\'être envoyé : attends encore %d min avant d\'en redemander un.', (int) ceil($wait / 60)));
+        } else {
+            try {
+                $this->emailChangeManager->resend($pending);
+                $this->addFlash('success', sprintf('Nouveau lien envoyé à %s. Le précédent ne fonctionne plus.', $pending->getNewEmail()));
+            } catch (TransportExceptionInterface $e) {
+                $logger->error('E-mail de confirmation non renvoyé : {message}', ['message' => $e->getMessage()]);
+                $this->addFlash('error', 'L\'e-mail n\'a pas pu être envoyé. Réessaie dans quelques minutes.');
+            }
+        }
+
+        return $this->redirectToRoute('app_profile_edit');
+    }
+
+    /**
+     * Annulation, depuis le profil, du changement d'adresse en attente.
+     */
+    #[Route('/profile/email/cancel', name: 'app_profile_email_cancel', methods: ['POST'])]
+    public function cancelEmailChange(Request $request): Response
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        if (!$this->isCsrfTokenValid('email_change_cancel', $request->request->getString('_token'))) {
+            $this->addFlash('error', 'La demande a expiré, recharge la page et réessaie.');
+        } else {
+            $this->emailChangeManager->removePending($user);
+            $this->addFlash('success', 'Changement d\'adresse annulé.');
+        }
+
+        return $this->redirectToRoute('app_profile_edit');
+    }
+
+    /**
+     * Changement de mot de passe : mot de passe actuel redemandé (mêmes limites que l'e-mail).
+     * Les autres sessions sont déconnectées par Symfony (le hash enregistré dans la session ne correspond plus) ;
+     * la session en cours est reconnectée. Une alerte part à l'adresse du compte.
+     */
+    #[Route('/profile/password', name: 'app_profile_password', methods: ['POST'])]
+    public function changePassword(
+        Request $request,
+        EntityManagerInterface $em,
+        Security $security,
+        UserPasswordHasherInterface $passwordHasher,
+        ResetPasswordRequestRepository $resetRequests,
+        AccountMailer $mailer,
+        LoggerInterface $logger,
+        #[Autowire(service: 'limiter.account_settings')] RateLimiterFactoryInterface $settingsLimiter
+    ): Response {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $passwordForm = $this->createPasswordForm();
+        $passwordForm->handleRequest($request);
+
+        if (!$passwordForm->isSubmitted()) {
+            return $this->redirectToRoute('app_profile_edit');
+        }
+
+        if (!$settingsLimiter->create('user_' . $user->getId())->consume()->isAccepted()) {
+            $passwordForm->addError(new FormError('Trop de tentatives : réessaie dans quelques minutes.'));
+
+            return $this->renderEditPage($user, passwordForm: $passwordForm, status: Response::HTTP_TOO_MANY_REQUESTS);
+        }
+
+        if (!$passwordForm->isValid()) {
+            return $this->renderEditPage($user, passwordForm: $passwordForm);
+        }
+
+        $user->setPassword($passwordHasher->hashPassword($user, (string) $passwordForm->get('newPassword')->getData()));
+        // Les liens « mot de passe oublié » encore valables ne servent plus à rien
+        $resetRequests->removeRequests($user);
+        $em->flush();
+
+        $security->login($user, 'form_login', 'main');
+
+        try {
+            $mailer->sendPasswordChanged($user);
+        } catch (TransportExceptionInterface $e) {
+            $logger->error('Alerte « mot de passe modifié » non envoyée : {message}', ['message' => $e->getMessage()]);
+        }
+
+        $this->addFlash('success', 'Mot de passe modifié. Tes autres appareils ont été déconnectés.');
+
+        return $this->redirectToRoute('app_profile_edit');
     }
 
     /**
@@ -169,23 +294,36 @@ class ProfileController extends AbstractController
     }
 
     /**
-     * Page « Modifier le profil » : profil, adresse e-mail et suppression du compte.
+     * @return FormInterface<array<string, mixed>|null>
+     */
+    private function createPasswordForm(): FormInterface
+    {
+        return $this->createForm(ChangePasswordFormType::class, null, [
+            'action' => $this->generateUrl('app_profile_password'),
+        ]);
+    }
+
+    /**
+     * Page « Modifier le profil » : profil, adresse e-mail, mot de passe et suppression du compte.
      * Un formulaire soumis et invalide donne une réponse 422 (voir AbstractController::render()).
      *
-     * @param FormInterface<User>                       $profileForm
-     * @param FormInterface<array<string, mixed>|null> $emailForm
+     * @param FormInterface<User>|null                       $profileForm
+     * @param FormInterface<array<string, mixed>|null>|null $emailForm
+     * @param FormInterface<array<string, mixed>|null>|null $passwordForm
      */
     private function renderEditPage(
         User $user,
-        FormInterface $profileForm,
-        FormInterface $emailForm,
-        AccountDeleter $accountDeleter,
+        ?FormInterface $profileForm = null,
+        ?FormInterface $emailForm = null,
+        ?FormInterface $passwordForm = null,
         int $status = Response::HTTP_OK
     ): Response {
         return $this->render('profile/edit.html.twig', [
-            'form' => $profileForm,
-            'emailForm' => $emailForm,
-            'reviewCount' => $accountDeleter->countReviews($user),
+            'form' => $profileForm ?? $this->createForm(ProfileFormType::class, $user),
+            'emailForm' => $emailForm ?? $this->createEmailForm(),
+            'passwordForm' => $passwordForm ?? $this->createPasswordForm(),
+            'pendingEmailChange' => $this->emailChangeManager->findPending($user),
+            'reviewCount' => $this->accountDeleter->countReviews($user),
         ], $status === Response::HTTP_OK ? null : new Response('', $status));
     }
 

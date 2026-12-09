@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Confirmer ma nouvelle adresse{% endblock %}
+
+{% block body %}
+<div class="register-container">
+    <div class="register-card">
+        <h1>Nouvelle adresse e-mail</h1>
+        <p class="register-intro">
+            Confirme <strong class="settings-section__value">{{ pending.newEmail }}</strong> comme adresse e-mail
+            du compte <strong>{{ pending.user.username }}</strong>. Elle servira ensuite à te connecter.
+        </p>
+
+        <form method="post" action="{{ path('app_email_change_confirm') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('email_change_confirm') }}">
+            <button type="submit" class="btn-primary-submit">Confirmer cette adresse</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

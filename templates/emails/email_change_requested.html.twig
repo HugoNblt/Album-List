@@ -1,0 +1,8 @@
+{% extends 'emails/_layout.html.twig' %}
+
+{% block content %}
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#ede8df;">Une demande de changement de l'adresse e-mail de ton compte Album/List a été faite, vers <strong>{{ maskedEmail }}</strong>.</p>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#ede8df;">Le changement n'aura lieu que si le lien envoyé à cette nouvelle adresse est utilisé (sous {{ validity }}). Jusque-là, tu te connectes toujours avec cette adresse-ci.</p>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#ede8df;"><strong>Ce n'est pas toi ?</strong> Annule la demande, puis change ton mot de passe : quelqu'un le connaît peut-être.</p>
+    {% include 'emails/_button.html.twig' with {url: url, label: 'Annuler la demande'} %}
+{% endblock %}

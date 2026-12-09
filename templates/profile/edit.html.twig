@@ -70,29 +70,53 @@
                 Elle te sert à te connecter et n'est jamais affichée publiquement.
             </p>
 
+            {% if pendingEmailChange %}
+                <div class="settings-pending" role="status">
+                    <p class="settings-pending__text">
+                        En attente de confirmation : <strong class="settings-section__value">{{ pendingEmailChange.newEmail }}</strong>.
+                        Ouvre le lien envoyé à cette adresse pour terminer le changement.
+                    </p>
+                    <div class="settings-pending__actions">
+                        <form method="post" action="{{ path('app_profile_email_resend') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('email_change_resend') }}">
+                            <button type="submit" class="btn btn--light">Renvoyer le lien</button>
+                        </form>
+                        <form method="post" action="{{ path('app_profile_email_cancel') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('email_change_cancel') }}">
+                            <button type="submit" class="btn">Annuler</button>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
+
             {{ form_start(emailForm, {'attr': {'novalidate': 'novalidate', 'class': 'email-form'}}) }}
                 {% for error in emailForm.vars.errors %}
-                    <div class="form-error">{{ error.message }}</div>
+                    <div class="form-alert" role="alert">{{ error.message }}</div>
                 {% endfor %}
 
-                <div class="form-group">
-                    {{ form_label(emailForm.newEmail) }}
-                    {{ form_widget(emailForm.newEmail) }}
-                    {% for error in emailForm.newEmail.vars.errors %}
-                        <div class="form-error">{{ error.message }}</div>
-                    {% endfor %}
-                </div>
+                {{ include('_form_field.html.twig', {field: emailForm.newEmail}) }}
+                {{ include('_form_field.html.twig', {field: emailForm.currentPassword}) }}
 
-                <div class="form-group">
-                    {{ form_label(emailForm.currentPassword) }}
-                    {{ form_widget(emailForm.currentPassword) }}
-                    {% for error in emailForm.currentPassword.vars.errors %}
-                        <div class="form-error">{{ error.message }}</div>
-                    {% endfor %}
-                </div>
-
+                <p class="form-hint">Un lien de confirmation sera envoyé à la nouvelle adresse ; l'actuelle sera prévenue.</p>
                 <button type="submit" class="btn btn--light settings-section__submit">Changer d'adresse</button>
             {{ form_end(emailForm) }}
+        </section>
+
+        {# Mot de passe #}
+        <section class="settings-section" aria-labelledby="password-settings-title">
+            <h2 id="password-settings-title" class="settings-section__title">Mot de passe</h2>
+            <p class="settings-section__text">Tes autres appareils seront déconnectés et une alerte sera envoyée à ton adresse e-mail.</p>
+
+            {{ form_start(passwordForm, {'attr': {'novalidate': 'novalidate', 'class': 'password-form'}}) }}
+                {% for error in passwordForm.vars.errors %}
+                    <div class="form-alert" role="alert">{{ error.message }}</div>
+                {% endfor %}
+
+                {{ include('_form_field.html.twig', {field: passwordForm.currentPassword}) }}
+                {{ include('_password_fields.html.twig', {field: passwordForm.newPassword}) }}
+
+                <button type="submit" class="btn btn--light settings-section__submit">Changer de mot de passe</button>
+            {{ form_end(passwordForm) }}
         </section>
 
         {# Zone sensible : suppression définitive du compte #}

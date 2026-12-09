@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Lien invalide{% endblock %}
+
+{% block body %}
+<div class="register-container">
+    <div class="register-card">
+        <h1>Lien invalide</h1>
+        <p class="register-intro">{{ message }}</p>
+
+        <div class="register-footer-link">
+            {% if app.user %}
+                <a href="{{ path('app_profile_edit') }}">Modifier le profil</a>
+            {% else %}
+                <a href="{{ path('app_login') }}">Connexion</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

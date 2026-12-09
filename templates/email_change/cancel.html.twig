@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Annuler le changement d'adresse{% endblock %}
+
+{% block body %}
+<div class="register-container">
+    <div class="register-card">
+        <h1>Annuler le changement</h1>
+        <p class="register-intro">
+            Une demande de changement de l'adresse e-mail du compte <strong>{{ pending.user.username }}</strong>
+            vers <strong>{{ maskedEmail }}</strong> est en attente. Si elle ne vient pas de toi, annule-la puis change ton mot de passe.
+        </p>
+
+        <form method="post" action="{{ path('app_email_change_cancel') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('email_change_cancel_link') }}">
+            <button type="submit" class="btn btn--danger danger-zone__submit">Annuler la demande</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

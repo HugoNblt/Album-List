@@ -11,9 +11,6 @@ use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\IsTrue;
-use Symfony\Component\Validator\Constraints\Length;
-use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\Constraints\NotCompromisedPassword;
 
 /**
  * @extends AbstractType<User>
@@ -39,19 +36,7 @@ class RegistrationFormType extends AbstractType
                     'placeholder' => '••••••••',
                     'class' => 'form-input',
                 ],
-                'constraints' => [
-                    new NotBlank(message: 'Veuillez saisir un mot de passe.'),
-                    new Length(
-                        min: 8,
-                        max: 4096,
-                        minMessage: 'Votre mot de passe doit faire au moins {{ limit }} caractères.',
-                    ),
-                    // Vérifie (de façon anonyme) que le mot de passe n'apparaît pas dans une fuite connue
-                    new NotCompromisedPassword(
-                        message: 'Ce mot de passe apparaît dans une fuite de données connue, choisis-en un autre.',
-                        skipOnError: true,
-                    ),
-                ],
+                'constraints' => PasswordRules::constraints(),
             ])
             // Acceptation des CGU obligatoire (le libellé avec lien est rendu dans le template)
             ->add('agreeTerms', CheckboxType::class, [

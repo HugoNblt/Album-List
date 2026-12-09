@@ -2071,6 +2071,54 @@ form[aria-busy="true"]::before {
     min-height: 48px;
 }
 
+.settings-section .form-hint {
+    margin-bottom: 12px;
+}
+
+/* Changement d'adresse en attente de confirmation */
+.settings-pending {
+    margin-bottom: 20px;
+    padding: 14px 16px;
+    border: 1px solid var(--accent);
+}
+
+.settings-pending__text {
+    margin-bottom: 12px;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+.settings-pending__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.settings-pending__actions .btn {
+    min-height: 44px;
+}
+
+/* Pages « mot de passe oublié » / liens reçus par e-mail */
+.register-intro {
+    margin-bottom: 20px;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.register-intro a,
+.login-forgot a {
+    color: var(--accent);
+}
+
+.login-forgot {
+    margin: -4px 0 16px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    text-align: right;
+}
+
 .danger-zone {
     margin-top: 32px;
     padding-top: 24px;

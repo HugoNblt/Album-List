@@ -11,6 +11,13 @@ parameters:
     app.registration_enabled: '%env(bool:APP_REGISTRATION_ENABLED)%'
     # Version des CGU affichée sur /cgu et enregistrée à l'acceptation : à changer à chaque modification du texte
     app.terms_version: '2026-11-10'
+    # Adresse de contact affichée dans les e-mails (la même que dans les pages légales)
+    app.contact_email: 'hugo.noju9@gmail.com'
+    # Durées de validité des liens envoyés par e-mail (secondes)
+    app.password_reset_lifetime: 1800     # « mot de passe oublié » : 30 minutes
+    app.email_change_lifetime: 86400      # confirmation de la nouvelle adresse : 24 heures
+    # Délai minimal entre deux envois du lien de confirmation d'adresse (secondes)
+    app.email_resend_delay: 900
 
 services:
     # default configuration for services in *this* file
