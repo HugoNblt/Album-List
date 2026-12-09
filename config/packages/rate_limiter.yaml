@@ -20,3 +20,8 @@ framework:
             policy: sliding_window
             limit: 20
             interval: '1 minute'
+        # Paramètres sensibles du compte (changement d'e-mail) : 5 tentatives par quart d'heure et par utilisateur
+        account_settings:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'

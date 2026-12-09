@@ -62,6 +62,39 @@
             <a href="{{ path('app_profile') }}">Retour au profil</a>
         </div>
 
+        {# Adresse e-mail (identifiant de connexion) #}
+        <section class="settings-section" aria-labelledby="email-settings-title">
+            <h2 id="email-settings-title" class="settings-section__title">Adresse e-mail</h2>
+            <p class="settings-section__text">
+                Adresse actuelle : <strong class="settings-section__value">{{ app.user.email }}</strong><br>
+                Elle te sert à te connecter et n'est jamais affichée publiquement.
+            </p>
+
+            {{ form_start(emailForm, {'attr': {'novalidate': 'novalidate', 'class': 'email-form'}}) }}
+                {% for error in emailForm.vars.errors %}
+                    <div class="form-error">{{ error.message }}</div>
+                {% endfor %}
+
+                <div class="form-group">
+                    {{ form_label(emailForm.newEmail) }}
+                    {{ form_widget(emailForm.newEmail) }}
+                    {% for error in emailForm.newEmail.vars.errors %}
+                        <div class="form-error">{{ error.message }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="form-group">
+                    {{ form_label(emailForm.currentPassword) }}
+                    {{ form_widget(emailForm.currentPassword) }}
+                    {% for error in emailForm.currentPassword.vars.errors %}
+                        <div class="form-error">{{ error.message }}</div>
+                    {% endfor %}
+                </div>
+
+                <button type="submit" class="btn btn--light settings-section__submit">Changer d'adresse</button>
+            {{ form_end(emailForm) }}
+        </section>
+
         {# Zone sensible : suppression définitive du compte #}
         <section class="danger-zone" aria-labelledby="danger-zone-title">
             <h2 id="danger-zone-title" class="danger-zone__title">Supprimer mon compte</h2>
