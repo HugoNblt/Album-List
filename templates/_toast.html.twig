@@ -1,0 +1,11 @@
+{#
+    Toast (message de confirmation ou d'erreur). Paramètres : message, type ('success' | 'error').
+    Succès : disparition automatique (CSS), plus tardive pour un texte long ; erreurs : restent jusqu'à fermeture.
+    Le même gabarit sert de modèle aux toasts créés par app.js (<template id="toast-template">).
+#}
+<div class="toast toast--{{ type }}{{ type == 'success' ? ' toast--auto' }}{{ message|length > 60 ? ' toast--long' }}" role="{{ type == 'error' ? 'alert' : 'status' }}">
+    <p class="toast__text">{{ message }}</p>
+    <button type="button" class="toast__close" data-toast-close aria-label="Fermer le message">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+</div>

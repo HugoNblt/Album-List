@@ -129,6 +129,7 @@ class PostController extends AbstractController
             }
 
             $this->addFlash('success', 'Brouillon enregistré : retrouve-le sur ton profil ou dans « + Critique ».');
+            $this->addFlash('highlight', 'brouillon-' . $result->getId());
 
             return $this->json([
                 'status' => 'success',
@@ -148,16 +149,23 @@ class PostController extends AbstractController
                 ], Response::HTTP_TOO_MANY_REQUESTS);
             }
 
+            // Révision : l'utilisateur avait déjà publié une critique sur cet album (album nouveau = première critique)
+            $isRevision = $album->getId() !== null
+                && $em->getRepository(Review::class)->count(['user' => $user, 'album' => $album]) > 0;
+
             $review->setAlbum($album);
             $review->setUser($user);
             $review->setCreatedAt(new \DateTimeImmutable());
-            
+
             $em->persist($review);
             // Le brouillon devient la critique publiée
             if ($draft) {
                 $em->remove($draft);
             }
             $em->flush();
+
+            $this->addFlash('success', $isRevision ? 'Révision publiée.' : 'Critique publiée.');
+            $this->addFlash('highlight', 'critique-' . $review->getId());
 
             return $this->json([
                 'status' => 'success',
@@ -188,6 +196,9 @@ class PostController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $em->flush();
+            $this->addFlash('success', 'Critique modifiée.');
+            $this->addFlash('highlight', 'critique-' . $review->getId());
+
             return $this->json([
                 'status' => 'success',
                 'redirect' => $this->generateUrl('app_profile')
@@ -211,6 +222,9 @@ class PostController extends AbstractController
         if ($this->isCsrfTokenValid('delete_review_' . $review->getId(), $submittedToken)) {
             $em->remove($review);
             $em->flush();
+            $this->addFlash('success', 'Critique supprimée.');
+        } else {
+            $this->addFlash('error', 'La demande a expiré, recharge la page et réessaie.');
         }
 
         return $this->redirectToRoute('app_profile');

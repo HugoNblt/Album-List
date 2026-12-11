@@ -34,14 +34,17 @@ class ProfileFormType extends AbstractType
                     'placeholder' => 'Parle un peu de tes goûts musicaux...',
                     // Entrée enregistre le profil, Maj+Entrée va à la ligne (voir app.js)
                     'data-submit-on-enter' => 'true',
-                    'aria-describedby' => 'bio-hint',
+                    // Compteur de caractères sous le champ (voir app.js et profile/edit.html.twig)
+                    'data-char-count' => 'true',
+                    'aria-describedby' => 'bio-hint bio-count',
                 ],
             ])
             ->add('avatarFile', FileType::class, [
                 'label' => 'Photo de profil',
                 'mapped' => false,
                 'required' => false,
-                'attr' => ['class' => 'form-input', 'accept' => 'image/jpeg,image/png,image/webp,image/gif'],
+                // data-avatar-input : aperçu de la photo choisie avant l'enregistrement (voir app.js)
+                'attr' => ['class' => 'form-input', 'accept' => 'image/jpeg,image/png,image/webp,image/gif', 'data-avatar-input' => 'true'],
                 'constraints' => [
                     new Image(
                         maxSize: '2M',

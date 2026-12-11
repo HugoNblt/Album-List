@@ -48,8 +48,21 @@
     </fieldset>
 
     <div class="modal-field">
+        {% set contentId = form.content.vars.id %}
+        {% set contentMax = 3000 %}
         {{ form_label(form.content, 'Ta critique', { label_attr: { class: 'eyebrow' } }) }}
-        {{ form_widget(form.content, { attr: { placeholder: "Ce qui t'a marqué, ce qui t'a déçu…", maxlength: 3000 } }) }}
+        {{ form_widget(form.content, { attr: {
+            placeholder: "Ce qui t'a marqué, ce qui t'a déçu…",
+            maxlength: contentMax,
+            'data-char-count': 'true',
+            'aria-describedby': contentId ~ '-count',
+        } }) }}
+        {# Sauvegarde automatique sur l'appareil (app.js) + compteur de caractères #}
+        <div class="field-meta">
+            <span class="field-meta__save" data-autosave-status></span>
+            <span class="char-count" id="{{ contentId }}-count"><span data-char-count-value>{{ form.content.vars.value|length }}</span> / {{ contentMax }}<span class="sr-only"> caractères</span></span>
+            <span class="sr-only" aria-live="polite" data-char-count-live></span>
+        </div>
         {{ form_errors(form.content) }}
     </div>
 

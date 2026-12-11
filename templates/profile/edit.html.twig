@@ -9,9 +9,9 @@
 
         {{ form_start(form, {'attr': {'novalidate': 'novalidate'}}) }}
 
-            {# Photo de profil #}
+            {# Photo de profil : aperçu immédiat du fichier choisi (app.js), appliqué à l'enregistrement #}
             <div class="form-group">
-                <div class="profile-edit-avatar">
+                <div class="profile-edit-avatar" data-avatar-box data-initial="{{ app.user.username|first|upper }}">
                     {% if app.user.avatar %}
                         <img src="{{ asset('uploads/avatars/' ~ app.user.avatar) }}" alt="Photo de profil actuelle" class="avatar">
                     {% else %}
@@ -22,7 +22,7 @@
                         {{ form_widget(form.avatarFile) }}
                         {% if app.user.avatar %}
                             <label class="profile-edit-checkbox">
-                                {{ form_widget(form.removeAvatar) }}
+                                {{ form_widget(form.removeAvatar, { attr: { 'data-avatar-remove': 'true' } }) }}
                                 {{ form.removeAvatar.vars.label }}
                             </label>
                         {% else %}
@@ -30,6 +30,7 @@
                         {% endif %}
                     </div>
                 </div>
+                <p class="form-hint avatar-hint" data-avatar-hint aria-live="polite"></p>
                 {% for error in form.avatarFile.vars.errors %}
                     <div class="form-error">{{ error.message }}</div>
                 {% endfor %}
@@ -48,7 +49,11 @@
             <div class="form-group">
                 {{ form_label(form.bio) }}
                 {{ form_widget(form.bio) }}
-                <p class="form-hint" id="bio-hint">Entrée pour enregistrer, Maj + Entrée pour aller à la ligne.</p>
+                <div class="field-meta">
+                    <p class="form-hint" id="bio-hint">Entrée pour enregistrer, Maj + Entrée pour aller à la ligne.</p>
+                    <span class="char-count" id="bio-count"><span data-char-count-value>{{ form.bio.vars.value|length }}</span> / {{ form.bio.vars.attr.maxlength }}<span class="sr-only"> caractères</span></span>
+                    <span class="sr-only" aria-live="polite" data-char-count-live></span>
+                </div>
                 {% for error in form.bio.vars.errors %}
                     <div class="form-error">{{ error.message }}</div>
                 {% endfor %}

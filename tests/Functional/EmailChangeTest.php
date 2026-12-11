@@ -81,7 +81,7 @@ class EmailChangeTest extends AppWebTestCase
         self::assertStringNotContainsString(self::NEW_EMAIL, (string) $alert->getTextBody(), 'nouvelle adresse masquée');
 
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message', 'Lien de confirmation envoyé');
+        self::assertSelectorTextContains('#toasts .toast', 'Lien de confirmation envoyé');
         self::assertSelectorTextContains('.settings-pending', self::NEW_EMAIL);
         self::assertSame('alice@example.test', $this->emailOf($user), 'adresse inchangée avant confirmation');
     }
@@ -107,7 +107,7 @@ class EmailChangeTest extends AppWebTestCase
         self::assertSame(0, $this->pendingCount());
 
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message', 'Adresse e-mail confirmée');
+        self::assertSelectorTextContains('#toasts .toast', 'Adresse e-mail confirmée');
 
         // Connexion avec la nouvelle adresse
         $this->restartAnonymous();
@@ -227,7 +227,7 @@ class EmailChangeTest extends AppWebTestCase
         $this->client->submit($crawler->selectButton('Renvoyer le lien')->form());
         self::assertCount(0, $this->sentEmails());
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message--error', 'attends encore 15 min');
+        self::assertSelectorTextContains('#toasts .toast--error', 'attends encore 15 min');
 
         // 15 minutes plus tard
         $this->em()->createQuery('UPDATE App\Entity\EmailChangeRequest r SET r.lastSentAt = :past')
@@ -255,7 +255,7 @@ class EmailChangeTest extends AppWebTestCase
 
         self::assertResponseRedirects('/profile/edit');
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message', 'Changement d\'adresse annulé');
+        self::assertSelectorTextContains('#toasts .toast', 'Changement d\'adresse annulé');
         self::assertSelectorNotExists('.settings-pending');
         self::assertSame(0, $this->pendingCount());
     }

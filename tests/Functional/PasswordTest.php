@@ -82,14 +82,14 @@ class PasswordTest extends AppWebTestCase
         self::assertNotSame($oldHash, $this->passwordOf($user));
         self::assertSame(0, $this->em()->getRepository(ResetPasswordRequest::class)->count([]));
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message', 'Mot de passe modifié');
+        self::assertSelectorTextContains('#toasts .toast', 'Mot de passe modifié');
 
         // Lien à usage unique
         $this->client->request('GET', $link);
         $this->client->followRedirect();
         self::assertResponseRedirects('/reset-password');
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message--error', 'invalide ou a expiré');
+        self::assertSelectorTextContains('#toasts .toast--error', 'invalide ou a expiré');
 
         $this->assertCanLogIn('alice@example.test', self::NEW_PASSWORD);
     }
@@ -163,7 +163,7 @@ class PasswordTest extends AppWebTestCase
 
         self::assertResponseRedirects('/reset-password');
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message--error', 'invalide ou a expiré');
+        self::assertSelectorTextContains('#toasts .toast--error', 'invalide ou a expiré');
     }
 
     public function testRequestsAreLimitedPerIp(): void
@@ -212,7 +212,7 @@ class PasswordTest extends AppWebTestCase
         // La session en cours reste connectée
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.flash-message', 'Mot de passe modifié');
+        self::assertSelectorTextContains('#toasts .toast', 'Mot de passe modifié');
 
         $this->assertCanLogIn('alice@example.test', self::NEW_PASSWORD);
     }

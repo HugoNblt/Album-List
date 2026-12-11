@@ -1,10 +1,12 @@
 {#
-    Liste de brouillons. Paramètres : drafts, withDelete (bouton « Supprimer », false dans la modale).
+    Liste de brouillons. Paramètres : drafts, withDelete (bouton « Supprimer », false dans la modale),
+    highlight (« brouillon-<id> » du brouillon qui vient d'être enregistré, profil uniquement).
     « Reprendre » ouvre la modale d'écriture de l'album, pré-remplie avec le brouillon.
 #}
 <ul class="draft-list">
     {% for draft in drafts %}
-        <li class="draft-item">
+        {# Identifiant sur le profil seulement : la même liste peut aussi figurer dans la modale #}
+        <li class="draft-item{{ highlight|default('') == 'brouillon-' ~ draft.id ? ' is-highlighted' }}"{% if withDelete|default(false) %} id="brouillon-{{ draft.id }}"{% endif %}>
             <img src="{{ draft.album.coverImage|default(asset('images/cover-placeholder.svg')) }}" alt="" class="cover" loading="lazy">
             <div class="draft-item__info">
                 <strong class="draft-item__title">{{ draft.album.title }}</strong>

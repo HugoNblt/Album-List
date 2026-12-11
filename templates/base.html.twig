@@ -66,16 +66,16 @@
         {% endblock %}
 
         <main id="main" tabindex="-1">
-            {% for message in app.flashes('success') %}
-                <div class="container">
-                    <div class="flash-message" role="status">{{ message }}</div>
-                </div>
-            {% endfor %}
-            {% for message in app.flashes('error') %}
-                <div class="container">
-                    <div class="flash-message flash-message--error" role="alert">{{ message }}</div>
-                </div>
-            {% endfor %}
+            {# Messages flash en toasts : affichés en bas de l'écran, mais lus en premier (début du contenu principal) #}
+            <div class="toasts" id="toasts">
+                {% for message in app.flashes('success') %}
+                    {{ include('_toast.html.twig', { message: message, type: 'success' }) }}
+                {% endfor %}
+                {% for message in app.flashes('error') %}
+                    {{ include('_toast.html.twig', { message: message, type: 'error' }) }}
+                {% endfor %}
+            </div>
+            <template id="toast-template">{{ include('_toast.html.twig', { message: '', type: 'success' }) }}</template>
             {% block body %}{% endblock %}
         </main>
 

@@ -46,7 +46,7 @@ class AccountDeletionTest extends AppWebTestCase
 
         self::assertResponseRedirects('/');
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message', 'supprimés');
+        self::assertSelectorTextContains('#toasts .toast', 'supprimés');
 
         $this->em()->clear();
         self::assertNull($this->em()->find(User::class, $userId), 'compte supprimé');
@@ -70,7 +70,7 @@ class AccountDeletionTest extends AppWebTestCase
 
         self::assertResponseRedirects('/profile/edit');
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message--error', 'Mot de passe incorrect');
+        self::assertSelectorTextContains('#toasts .toast--error', 'Mot de passe incorrect');
         self::assertNotNull($this->reload($user));
     }
 

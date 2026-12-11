@@ -56,7 +56,7 @@ class PlaceholderEmailTest extends AppWebTestCase
 
         // Le changement de mot de passe est maintenant disponible
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message', 'Adresse enregistrée');
+        self::assertSelectorTextContains('#toasts .toast', 'Adresse enregistrée');
         self::assertSelectorExists('form.password-form');
         self::assertSelectorNotExists('.password-locked');
     }
@@ -121,7 +121,7 @@ class PlaceholderEmailTest extends AppWebTestCase
 
         self::assertResponseRedirects('/profile/edit');
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash-message--error', 'Change d\'abord ton adresse e-mail');
+        self::assertSelectorTextContains('#toasts .toast--error', 'Change d\'abord ton adresse e-mail');
         $fresh = $this->reload($user);
         self::assertInstanceOf(User::class, $fresh);
         self::assertSame($oldHash, $fresh->getPassword());
