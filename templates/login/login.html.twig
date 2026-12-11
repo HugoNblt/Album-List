@@ -13,7 +13,7 @@
 
         {% if app.user %}
             <div class="register-footer-link">
-                Tu es connecté en tant que {{ app.user.userIdentifier }}. <a href="{{ logout_path() }}">Se déconnecter</a>
+                Tu es connecté en tant que {{ app.user.userIdentifier }}. <a href="{{ logout_path() }}" data-logout-confirm aria-haspopup="dialog">Se déconnecter</a>
             </div>
         {% endif %}
 

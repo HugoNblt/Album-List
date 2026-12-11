@@ -58,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const reviewModal = document.getElementById('review-modal');
     const modalTitle = document.getElementById('modal-title');
     const modalBody = document.getElementById('modal-body');
+    const logoutModal = document.getElementById('logout-modal');
 
     // Déclencheurs d'ouverture pour la création de review (supporte les deux ID possibles)
     const btnOpenReview = document.getElementById('btn-open-review') || document.getElementById('open-new-review-modal');
@@ -122,6 +123,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const btnToastClose = e.target.closest('[data-toast-close]');
         if (btnToastClose) {
             dismissToast(btnToastClose.closest('.toast'));
+            return;
+        }
+
+        // --- 3.0 bis. Déconnexion : confirmation dans une fenêtre (« Annuler » a le focus) ---
+        const logoutLink = e.target.closest('[data-logout-confirm]');
+        if (logoutLink && logoutModal) {
+            e.preventDefault();
+            openModal(logoutModal);
             return;
         }
 

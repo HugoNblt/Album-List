@@ -1954,6 +1954,19 @@ a.site-footer__link {
     }
 }
 
+/* Confirmation de la déconnexion : petite fenêtre */
+.logout-confirm__text {
+    color: var(--text-2);
+    font-size: 1.125rem;
+    line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+    .app-modal--compact {
+        max-width: 440px;
+    }
+}
+
 /* Historique des révisions */
 .history-header {
     display: flex;

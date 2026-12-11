@@ -47,7 +47,7 @@
                             {% if app.user %}
                                 <li><a href="{{ path('app_profile') }}" class="{{ onOwnProfile or route == 'app_profile_edit' ? 'is-active' }}">Mon profil</a></li>
                                 <li class="site-nav__user">{{ app.user.username }}</li>
-                                <li class="site-nav__push"><a href="{{ logout_path() }}">Déconnexion</a></li>
+                                <li class="site-nav__push"><a href="{{ logout_path() }}" data-logout-confirm aria-haspopup="dialog">Déconnexion</a></li>
                             {% else %}
                                 <li><a href="{{ path('app_login') }}" class="{{ route == 'app_login' ? 'is-active' }}">Connexion</a></li>
                                 {% if registration_enabled %}
@@ -141,6 +141,25 @@
                         <li>Tes retours sont précieux : <a href="mailto:hugo.noju9@gmail.com">hugo.noju9@gmail.com</a></li>
                     </ul>
                     <button type="button" class="btn btn--accent beta-notice__ok" data-close-dialog="beta-modal">J'ai compris</button>
+                </div>
+            </dialog>
+        {% endif %}
+
+        {# Confirmation de la déconnexion (ouverte par app.js sur les liens [data-logout-confirm] ; sans JS, le lien déconnecte directement) #}
+        {% if app.user %}
+            <dialog id="logout-modal" class="app-modal app-modal--compact" aria-labelledby="logout-title" aria-describedby="logout-text">
+                <div class="modal-header">
+                    <h2 id="logout-title">Déconnexion</h2>
+                    <button type="button" class="modal-close-btn" data-close-dialog="logout-modal" aria-label="Fermer">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p class="logout-confirm__text" id="logout-text">Tu veux vraiment te déconnecter, {{ app.user.username }} ?</p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn" data-close-dialog="logout-modal" autofocus>Annuler</button>
+                        <a href="{{ logout_path() }}" class="btn btn--accent logout-confirm__ok">Se déconnecter</a>
+                    </div>
                 </div>
             </dialog>
         {% endif %}
