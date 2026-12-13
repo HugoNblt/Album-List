@@ -1,0 +1,7 @@
+{% extends 'emails/_layout.html.twig' %}
+
+{% block content %}
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#ede8df;">L'adresse e-mail de ton compte Album/List a été remplacée par <strong>{{ maskedEmail }}</strong>. C'est désormais elle qui sert à te connecter ; tu ne recevras plus nos e-mails à cette adresse-ci.</p>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#ede8df;">C'est bien toi ? Tu n'as rien à faire.</p>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#ede8df;"><strong>Ce n'est pas toi ?</strong> Écris-nous tout de suite à <a href="mailto:{{ contact_email }}" style="color:#ebba38;">{{ contact_email }}</a> pour récupérer ton compte.</p>
+{% endblock %}

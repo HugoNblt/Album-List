@@ -3,6 +3,7 @@ twig:
     globals:
         registration_enabled: '%app.registration_enabled%'
         terms_version: '%app.terms_version%'
+        contact_email: '%app.contact_email%'
 
 when@test:
     twig:

@@ -1,0 +1,8 @@
+{# Champ de formulaire : libellé, widget, erreurs (et erreurs du parent pour un champ répété) #}
+<div class="form-group">
+    {{ form_label(field) }}
+    {{ form_widget(field) }}
+    {% for error in field.vars.errors %}
+        <div class="form-error">{{ error.message }}</div>
+    {% endfor %}
+</div>

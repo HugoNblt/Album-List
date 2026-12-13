@@ -6,23 +6,35 @@
 
 {% block body %}
 	<div class="container page">
-		{# Barre de recherche #}
-		<form action="{{ path('app_home') }}" method="get" class="search-block search-block--hero" role="search">
-			<div class="search-block__field">
-				<label for="home-q" class="eyebrow">Fouiller le bac — album, artiste ou profil</label>
-				<input type="search" id="home-q" class="search-block__input" maxlength="100" name="q" value="{{ q|default('') }}" placeholder="ex. Sleep Token">
-			</div>
-			<div class="search-block__actions">
-				<button type="submit" class="btn btn--accent">Chercher →</button>
-				{% if query %}
-					<a href="{{ path('app_home') }}" class="btn">Réinitialiser</a>
-				{% endif %}
-			</div>
-		</form>
+		{# En-tête : titre à gauche ; compteur puis barre de recherche compacte à droite #}
+		<div class="section-head home-head">
+			{% if query %}
+				<h1 class="section-title">Critiques<br>trouvées</h1>
+			{% else %}
+				<h1 class="section-title">Dernières<br>critiques</h1>
+			{% endif %}
 
-		{# SECTION : Résultats de la recherche Utilisateurs #}
+			<div class="home-head__side">
+				{% if query %}
+					<p class="eyebrow">{{ '%02d'|format(reviews|length) }} entrée{{ reviews|length > 1 ? 's' }} pour « {{ query }} »</p>
+				{% else %}
+					<p class="eyebrow">{{ '%02d'|format(reviews|length) }} entrée{{ reviews|length > 1 ? 's' }} · triées par date</p>
+				{% endif %}
+
+				<form action="{{ path('app_home') }}" method="get" class="search-compact" role="search">
+					<label for="home-q" class="sr-only">Fouiller le bac — album, artiste ou profil</label>
+					<input type="search" id="home-q" class="search-compact__input" maxlength="100" name="q" value="{{ q|default('') }}" placeholder="Album, artiste ou profil">
+					<button type="submit" class="btn btn--accent search-compact__submit">Chercher</button>
+					{% if query %}
+						<a href="{{ path('app_home') }}" class="btn search-compact__reset" aria-label="Réinitialiser la recherche">Effacer</a>
+					{% endif %}
+				</form>
+			</div>
+		</div>
+
+		{# Résultats de la recherche : profils #}
 		{% if users is defined and users is not empty %}
-			<div class="section-head">
+			<div class="section-head section-head--tight">
 				<h2 class="section-title section-title--sm">Profils trouvés</h2>
 				<p class="eyebrow">{{ '%02d'|format(users|length) }} profil{{ users|length > 1 ? 's' }}</p>
 			</div>
@@ -44,21 +56,21 @@
 			</ul>
 		{% endif %}
 
-		{# SECTION : Critiques (Fil principal ou Résultats) #}
-		<section>
-			<div class="section-head">
-				{% if query %}
-					<h1 class="section-title">Critiques<br>trouvées</h1>
-					<p class="eyebrow">{{ '%02d'|format(reviews|length) }} entrée{{ reviews|length > 1 ? 's' }} pour « {{ query }} »</p>
-				{% else %}
-					<h1 class="section-title">Dernières<br>critiques</h1>
-					<p class="eyebrow">{{ '%02d'|format(reviews|length) }} entrée{{ reviews|length > 1 ? 's' }} · triées par date</p>
-				{% endif %}
-			</div>
-
+		{# Critiques (fil principal ou résultats) #}
+		<section aria-label="Critiques">
 			{% if reviews is empty %}
 				<div class="empty-state">
-					<p>Aucune critique trouvée pour « {{ query }} ».</p>
+					{% if query %}
+						<p>Aucune critique trouvée pour « {{ query }} ».</p>
+						{# Proposition d'écrire la première critique : la recherche Spotify s'ouvre avec ces mots #}
+						{% if app.user %}
+							<button type="button" class="btn btn--accent empty-state__action btn-write-from-search" data-q="{{ query }}">Écrire une critique sur « {{ query }} »</button>
+						{% else %}
+							<p class="empty-state__hint"><a href="{{ path('app_login') }}">Connecte-toi</a> pour écrire la première critique.</p>
+						{% endif %}
+					{% else %}
+						<p>Aucune critique pour le moment.</p>
+					{% endif %}
 				</div>
 			{% else %}
 				<div class="reviews-grid">

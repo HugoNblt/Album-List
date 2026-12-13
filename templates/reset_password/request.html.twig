@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mot de passe oublié{% endblock %}
+
+{% block body %}
+<div class="register-container">
+    <div class="register-card">
+        <h1>Mot de passe oublié</h1>
+        <p class="register-intro">Saisis l'adresse e-mail de ton compte : on t'envoie un lien pour choisir un nouveau mot de passe.</p>
+
+        {{ form_start(form, {'attr': {'novalidate': 'novalidate'}}) }}
+            {% for error in form.vars.errors %}
+                <div class="form-alert" role="alert">{{ error.message }}</div>
+            {% endfor %}
+
+            {{ include('_form_field.html.twig', {field: form.email}) }}
+
+            <button type="submit" class="btn-primary-submit">Envoyer le lien</button>
+        {{ form_end(form) }}
+
+        <div class="register-footer-link">
+            <a href="{{ path('app_login') }}">Retour à la connexion</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

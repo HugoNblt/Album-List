@@ -101,6 +101,28 @@ class SecurityTest extends AppWebTestCase
         self::assertResponseRedirects('/login');
     }
 
+    public function testLogoutAsksForConfirmation(): void
+    {
+        $this->client->loginUser($this->createUser('frank'));
+
+        $crawler = $this->client->request('GET', '/');
+        // Le lien du menu ouvre la fenêtre (app.js) ; sans JS, il déconnecte directement
+        self::assertSelectorExists('.site-nav a[data-logout-confirm][aria-haspopup="dialog"]');
+        self::assertSelectorTextContains('#logout-modal', 'Tu veux vraiment te déconnecter, frank ?');
+        self::assertSelectorExists('#logout-modal [data-close-dialog="logout-modal"][autofocus]');
+
+        $this->client->click($crawler->filter('#logout-modal .logout-confirm__ok')->link());
+        $this->client->request('GET', '/profile');
+        self::assertResponseRedirects('/login');
+    }
+
+    public function testVisitorHasNoLogoutConfirmation(): void
+    {
+        $this->client->request('GET', '/');
+
+        self::assertSelectorNotExists('#logout-modal');
+    }
+
     public function testLogoutWithoutTokenIsRefused(): void
     {
         $this->client->loginUser($this->createUser('erin'));

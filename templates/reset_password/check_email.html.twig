@@ -1,0 +1,23 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Vérifie tes e-mails{% endblock %}
+
+{% block body %}
+<div class="register-container">
+    <div class="register-card">
+        <h1>Vérifie tes e-mails</h1>
+        <p class="register-intro">
+            Si un compte correspond à cette adresse, un e-mail avec un lien pour choisir un nouveau mot de passe vient de lui être envoyé.
+            Le lien est valable <strong>{{ validity }}</strong>.
+        </p>
+        <p class="register-intro">
+            Rien reçu ? Regarde dans les courriers indésirables. Un seul lien est envoyé toutes les 15 minutes :
+            au-delà, tu peux <a href="{{ path('app_forgot_password_request') }}">refaire une demande</a>.
+        </p>
+
+        <div class="register-footer-link">
+            <a href="{{ path('app_login') }}">Retour à la connexion</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

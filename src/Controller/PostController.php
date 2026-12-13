@@ -7,6 +7,7 @@ use App\Entity\Album;
 use App\Entity\Review;
 use App\Entity\User;
 use App\Form\ReviewType;
+use App\Service\ReviewDrafts;
 use App\Util\SearchQuery;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -20,9 +21,13 @@ class PostController extends AbstractController
 {
    
     #[Route('/modal/search-form', name: 'app_modal_search_form', methods: ['GET'])]
-    public function modalSearchForm(): Response
+    public function modalSearchForm(ReviewDrafts $reviewDrafts): Response
     {
-        return $this->render('post/_modal_search.html.twig');
+        $user = $this->getUser();
+
+        return $this->render('post/_modal_search.html.twig', [
+            'drafts' => $user instanceof User ? $reviewDrafts->listFor($user) : [],
+        ]);
     }
 
     #[Route('/modal/search-results', name: 'app_modal_search_results', methods: ['GET'])]
@@ -62,6 +67,7 @@ class PostController extends AbstractController
         SpotifyService $spotifyService,
         \App\Repository\AlbumRepository $albumRepository,
         \Doctrine\ORM\EntityManagerInterface $em,
+        ReviewDrafts $reviewDrafts,
         #[Autowire(service: 'limiter.review_publish')] RateLimiterFactoryInterface $publishLimiter
     ): Response {
         $user = $this->getUser();
@@ -90,10 +96,47 @@ class PostController extends AbstractController
             $em->persist($album);
         }
 
+        $draft = $reviewDrafts->find($user, $album);
         $review = new \App\Entity\Review();
+        if ($draft && !$request->isMethod('POST')) {
+            // Reprise du brouillon enregistré
+            $review->setRating($draft->getRating());
+            $review->setContent((string) $draft->getContent());
+        }
         $form = $this->createForm(\App\Form\ReviewType::class, $review, [
             'action' => $this->generateUrl('app_modal_write', ['spotifyId' => $spotifyId]),
         ]);
+        // « Sauvegarder en brouillon » : note et texte facultatifs, pas de limite de 15 secondes.
+        // Formulaire sans validation métier : seuls le jeton CSRF et le format des champs sont contrôlés ici,
+        // le reste par ReviewDrafts::save().
+        if ($request->isMethod('POST') && $request->request->has('save_draft')) {
+            $draftForm = $this->createForm(\App\Form\ReviewType::class, new \App\Entity\Review(), [
+                'action' => $this->generateUrl('app_modal_write', ['spotifyId' => $spotifyId]),
+                'validation_groups' => false,
+            ]);
+            $draftForm->handleRequest($request);
+
+            if (!$draftForm->isSubmitted() || count($draftForm->getErrors()) > 0) {
+                return $this->json(['status' => 'error', 'message' => 'La demande a expiré, recharge la page et réessaie.'], Response::HTTP_BAD_REQUEST);
+            }
+            if (!$draftForm->isValid()) {
+                return $this->json(['status' => 'error', 'message' => 'La note doit être comprise entre 1 et 10.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+
+            $result = $reviewDrafts->save($user, $album, $draftForm->get('rating')->getData(), $draftForm->get('content')->getData());
+            if (is_string($result)) {
+                return $this->json(['status' => 'error', 'message' => $result], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+
+            $this->addFlash('success', 'Brouillon enregistré : retrouve-le sur ton profil ou dans « + Critique ».');
+            $this->addFlash('highlight', 'brouillon-' . $result->getId());
+
+            return $this->json([
+                'status' => 'success',
+                'redirect' => $this->generateUrl('app_profile'),
+            ]);
+        }
+
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -106,12 +149,23 @@ class PostController extends AbstractController
                 ], Response::HTTP_TOO_MANY_REQUESTS);
             }
 
+            // Révision : l'utilisateur avait déjà publié une critique sur cet album (album nouveau = première critique)
+            $isRevision = $album->getId() !== null
+                && $em->getRepository(Review::class)->count(['user' => $user, 'album' => $album]) > 0;
+
             $review->setAlbum($album);
             $review->setUser($user);
             $review->setCreatedAt(new \DateTimeImmutable());
-            
+
             $em->persist($review);
+            // Le brouillon devient la critique publiée
+            if ($draft) {
+                $em->remove($draft);
+            }
             $em->flush();
+
+            $this->addFlash('success', $isRevision ? 'Révision publiée.' : 'Critique publiée.');
+            $this->addFlash('highlight', 'critique-' . $review->getId());
 
             return $this->json([
                 'status' => 'success',
@@ -122,6 +176,8 @@ class PostController extends AbstractController
         return $this->render('post/_modal_write.html.twig', [
             'form' => $form->createView(),
             'album' => $album,
+            // Mention « brouillon repris » seulement à l'ouverture (pas sur un formulaire réaffiché avec erreurs)
+            'draft' => $request->isMethod('POST') ? null : $draft,
         ]);
     }
 
@@ -140,6 +196,9 @@ class PostController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $em->flush();
+            $this->addFlash('success', 'Critique modifiée.');
+            $this->addFlash('highlight', 'critique-' . $review->getId());
+
             return $this->json([
                 'status' => 'success',
                 'redirect' => $this->generateUrl('app_profile')
@@ -163,6 +222,9 @@ class PostController extends AbstractController
         if ($this->isCsrfTokenValid('delete_review_' . $review->getId(), $submittedToken)) {
             $em->remove($review);
             $em->flush();
+            $this->addFlash('success', 'Critique supprimée.');
+        } else {
+            $this->addFlash('error', 'La demande a expiré, recharge la page et réessaie.');
         }
 
         return $this->redirectToRoute('app_profile');

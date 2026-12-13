@@ -1,0 +1,44 @@
+{#
+    Gabarit des e-mails : styles en ligne uniquement (les clients mail ignorent les feuilles de style),
+    mise en page en tableau pour Outlook, couleurs reprises des jetons de l'app.
+#}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="supported-color-schemes" content="dark">
+    <title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#10121a;color:#ede8df;font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#10121a;">
+        <tr>
+            <td align="center" style="padding:32px 16px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;">
+                    <tr>
+                        <td style="padding:0 0 16px 0;font-family:'Courier New',Courier,monospace;font-size:14px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#ebba38;">
+                            Album/List
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#161824;border:1px solid #2a2d3b;padding:28px 24px;">
+                            <h1 style="margin:0 0 20px 0;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;font-weight:900;text-transform:uppercase;color:#ede8df;">
+                                {{ subject }}
+                            </h1>
+                            <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#ede8df;">Salut {{ user.username }},</p>
+                            {% block content %}{% endblock %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:16px 4px 0 4px;font-size:12px;line-height:1.5;color:#9498aa;">
+                            E-mail automatique envoyé par Album/List, merci de ne pas y répondre.
+                            Une question ou un problème : <a href="mailto:{{ contact_email }}" style="color:#9498aa;">{{ contact_email }}</a>.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
