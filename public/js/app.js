@@ -3,11 +3,62 @@
 document.addEventListener('DOMContentLoaded', () => {
 
     // ==========================================
+    // 0. TOASTS (messages de confirmation / d'erreur)
+    // ==========================================
+    // Les messages flash sont rendus par le serveur (base.html.twig) ; la disparition automatique est gérée en CSS.
+    // Ici : fermeture, retrait du DOM, pause quand l'onglet est masqué et toasts créés par le JS (ex. like refusé).
+    const toastRegion = document.getElementById('toasts');
+    const toastTemplate = document.getElementById('toast-template');
+    const TOAST_LONG = 60; // même seuil que _toast.html.twig : au-delà, affichage plus long
+    const TOAST_MAX = 3;
+
+    function showToast(message, type = 'success') {
+        if (!toastRegion || !toastTemplate) return;
+        // Pas de doublon : un message identique encore affiché est remplacé (son minuteur repart de zéro)
+        toastRegion.querySelectorAll('.toast').forEach((toast) => {
+            if (toast.querySelector('.toast__text')?.textContent === message) toast.remove();
+        });
+
+        const toast = toastTemplate.content.firstElementChild.cloneNode(true);
+        toast.className = `toast toast--${type} toast--auto`;
+        // Les erreurs côté JS (ex. like refusé) disparaissent aussi, mais restent plus longtemps
+        if (type === 'error' || message.length > TOAST_LONG) toast.classList.add('toast--long');
+        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        toast.querySelector('.toast__text').textContent = message;
+        toastRegion.append(toast);
+
+        // Au plus 3 messages à l'écran : les plus anciens s'en vont
+        const visible = [...toastRegion.querySelectorAll('.toast:not(.is-leaving)')];
+        visible.slice(0, Math.max(0, visible.length - TOAST_MAX)).forEach(dismissToast);
+    }
+
+    function dismissToast(toast) {
+        if (!toast || toast.classList.contains('is-leaving')) return;
+        // Le focus était sur la croix : il revient au début du contenu au lieu de se perdre
+        if (toast.contains(document.activeElement)) document.getElementById('main')?.focus({ preventScroll: true });
+        toast.classList.add('is-leaving');
+        // Retrait après l'animation de sortie (même si les animations sont désactivées)
+        setTimeout(() => toast.remove(), 200);
+    }
+
+    if (toastRegion) {
+        // Fin de l'affichage automatique : le toast quitte le DOM
+        toastRegion.addEventListener('animationend', (e) => {
+            if (e.animationName === 'toast-out' && e.target.classList.contains('toast')) e.target.remove();
+        });
+        // Onglet en arrière-plan : les messages attendent le retour de l'utilisateur
+        const syncToastPause = () => toastRegion.classList.toggle('is-paused', document.hidden);
+        document.addEventListener('visibilitychange', syncToastPause);
+        syncToastPause();
+    }
+
+    // ==========================================
     // 1. ÉLÉMENTS PRINCIPAUX DES MODALES
     // ==========================================
     const reviewModal = document.getElementById('review-modal');
     const modalTitle = document.getElementById('modal-title');
     const modalBody = document.getElementById('modal-body');
+    const logoutModal = document.getElementById('logout-modal');
 
     // Déclencheurs d'ouverture pour la création de review (supporte les deux ID possibles)
     const btnOpenReview = document.getElementById('btn-open-review') || document.getElementById('open-new-review-modal');
@@ -63,10 +114,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==========================================
     document.addEventListener('click', async (e) => {
 
-        // --- 3.0. Boutons de fermeture des modales ---
+        // --- 3.0. Boutons de fermeture des modales et des toasts ---
         const btnClose = e.target.closest('[data-close-dialog]');
         if (btnClose) {
             closeModal(document.getElementById(btnClose.dataset.closeDialog));
+            return;
+        }
+        const btnToastClose = e.target.closest('[data-toast-close]');
+        if (btnToastClose) {
+            dismissToast(btnToastClose.closest('.toast'));
+            return;
+        }
+
+        // --- 3.0 bis. Déconnexion : confirmation dans une fenêtre (« Annuler » a le focus) ---
+        const logoutLink = e.target.closest('[data-logout-confirm]');
+        if (logoutLink && logoutModal) {
+            e.preventDefault();
+            openModal(logoutModal);
             return;
         }
 
@@ -85,6 +149,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (modalTitle) modalTitle.innerText = 'Nouvelle critique';
             openModal(reviewModal);
             loadModalContent(`/modal/write/${btnChoose.getAttribute('data-spotify-id')}`);
+            return;
+        }
+
+        // --- 3.2 bis. Recherche sans résultat : écrire la première critique (recherche Spotify pré-remplie) ---
+        const btnWriteFromSearch = e.target.closest('.btn-write-from-search');
+        if (btnWriteFromSearch && reviewModal) {
+            if (modalTitle) modalTitle.innerText = 'Nouvelle critique';
+            openModal(reviewModal);
+            loadModalContent(`/modal/search-results?q=${encodeURIComponent(btnWriteFromSearch.dataset.q || '')}`);
             return;
         }
 
@@ -119,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // --- 3.5 bis. Sélecteur d'étoiles (formulaires d'écriture / édition) ---
         const starBtn = e.target.closest('.star-picker__half');
         if (starBtn) {
-            setStarRating(starBtn.closest('.star-field'), Number(starBtn.dataset.value));
+            pickRating(starBtn.closest('.star-field'), Number(starBtn.dataset.value));
             return;
         }
 
@@ -134,23 +207,31 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // --- 3.7. Gestion des Likes ---
+        // --- 3.7. Likes : réponse immédiate (cœur + compteur), annulée si le serveur refuse ---
         const btnLike = e.target.closest('.like-btn');
         if (btnLike) {
             e.preventDefault();
 
+            // Le jeton n'existe que pour un utilisateur connecté : un visiteur doit d'abord se connecter
+            const csrf = document.querySelector('meta[name="csrf-like"]');
+            if (!csrf) {
+                window.location.href = '/login';
+                return;
+            }
+
             if (btnLike.dataset.loading === 'true') return;
             btnLike.dataset.loading = 'true';
 
-            const url = btnLike.dataset.url;
-            const heartIcon = btnLike.querySelector('.heart-icon');
             const countSpan = btnLike.querySelector('.like-count');
+            const wasLiked = btnLike.classList.contains('is-liked');
+            const previousCount = Number(countSpan ? countSpan.textContent : 0) || 0;
+            setLikeState(btnLike, !wasLiked, Math.max(0, previousCount + (wasLiked ? -1 : 1)), true);
 
+            let refusal = null;
             try {
-                const csrf = document.querySelector('meta[name="csrf-like"]');
-                const response = await fetch(url, {
+                const response = await fetch(btnLike.dataset.url, {
                     method: 'POST',
-                    headers: { 'X-CSRF-Token': csrf ? csrf.content : '' }
+                    headers: { 'X-CSRF-Token': csrf.content }
                 });
 
                 if (response.status === 401) {
@@ -158,20 +239,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                if (response.ok) {
-                    const data = await response.json();
-                    if (countSpan) countSpan.textContent = data.count;
-
-                    btnLike.classList.toggle('is-liked', data.isLiked);
-                    btnLike.setAttribute('aria-pressed', String(data.isLiked));
-                    if (heartIcon) {
-                        heartIcon.setAttribute('fill', data.isLiked ? 'currentColor' : 'none');
-                    }
+                const data = await response.json().catch(() => ({}));
+                if (response.ok && typeof data.isLiked === 'boolean') {
+                    // Le serveur fait foi (ex. like donné entre-temps depuis un autre onglet)
+                    setLikeState(btnLike, data.isLiked, data.count, false);
+                } else if (response.status === 403) {
+                    refusal = 'Ta session a expiré : recharge la page pour liker.';
+                } else {
+                    refusal = data.error || 'Le like n\'a pas pu être enregistré, réessaie.';
                 }
             } catch (err) {
-                console.error('Erreur réseau lors du like :', err);
+                refusal = 'Connexion impossible : ton like n\'a pas été enregistré.';
             } finally {
                 delete btnLike.dataset.loading;
+            }
+
+            if (refusal) {
+                setLikeState(btnLike, wasLiked, previousCount, false);
+                replayAnimation(btnLike, 'is-refused');
+                showToast(refusal, 'error');
             }
         }
     });
@@ -180,6 +266,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. DÉLÉGATION GLOBALE DES SOUMISSIONS DE FORMULAIRES
     // ==========================================
     document.body.addEventListener('submit', (e) => {
+        // Envoi déjà en cours (double clic, Entrée répétée) : ignoré
+        if (e.target.dataset.submitting === 'true') {
+            e.preventDefault();
+            return;
+        }
+
         // Confirmation avant les actions destructrices (ex. suppression d'une critique)
         if (e.target.dataset.confirm && !confirm(e.target.dataset.confirm)) {
             e.preventDefault();
@@ -194,14 +286,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (e.target.id === 'modal-write-form' || e.target.id === 'modal-edit-form') {
             e.preventDefault();
+            // « Brouillon » : la note et le texte sont facultatifs
+            const submitter = e.submitter || null;
+            const isDraft = Boolean(submitter && submitter.classList.contains('btn-save-draft'));
             const ratingInput = e.target.querySelector('.rating-input');
-            if (ratingInput && !ratingInput.value) {
+            if (!isDraft && ratingInput && !ratingInput.value) {
                 const errors = e.target.querySelector('.star-field .form-errors');
                 if (errors) errors.textContent = 'Choisis une note.';
                 return;
             }
-            handleAjaxFormPost(e.target);
+            handleAjaxFormPost(e.target, submitter);
         }
+
+        // Formulaires classiques (connexion, profil, suppression…) : la page suivante se charge
+        if (!e.defaultPrevented) markFormBusy(e.target, e.submitter || null);
+    });
+
+    // Retour arrière depuis le cache du navigateur : les formulaires ne doivent pas rester « en cours d'envoi »
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        document.querySelectorAll('form[data-submitting="true"]').forEach((form) => {
+            if (!form.closest('.app-modal')) resetFormBusy(form);
+        });
     });
 
     // ==========================================
@@ -225,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         const value = Math.min(10, Math.max(1, next));
         const field = half.closest('.star-field');
-        setStarRating(field, value);
+        pickRating(field, value);
         const target = field.querySelector(`.star-picker__half[data-value="${value}"]`);
         if (target) target.focus();
     });
@@ -281,14 +387,38 @@ document.addEventListener('DOMContentLoaded', () => {
     function saveDraft(form) {
         const content = form.querySelector('textarea');
         const rating = form.querySelector('.rating-input');
+        const savedAt = Date.now();
         try {
             localStorage.setItem(draftKey(form), JSON.stringify({
                 content: content ? content.value : '',
                 rating: rating ? rating.value : '',
+                savedAt,
             }));
+            showAutosaveStatus(form, savedAt);
         } catch (err) {
             // Stockage indisponible (navigation privée…) : pas de brouillon, sans bloquer l'écriture
+            showAutosaveStatus(form, null);
         }
+    }
+
+    // « Enregistré sur cet appareil · 14:32 » sous le texte, mis à jour après une courte pause de frappe
+    const autosaveTimers = new WeakMap();
+
+    function showAutosaveStatus(form, savedAt) {
+        const status = form.querySelector('[data-autosave-status]');
+        if (!status) return;
+        clearTimeout(autosaveTimers.get(status));
+        if (!savedAt) {
+            status.textContent = 'Sauvegarde automatique indisponible sur cet appareil';
+            status.classList.add('is-visible', 'is-warning');
+            return;
+        }
+        autosaveTimers.set(status, setTimeout(() => {
+            const time = new Date(savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            status.textContent = `Enregistré sur cet appareil · ${time}`;
+            status.classList.remove('is-warning');
+            status.classList.add('is-visible');
+        }, 600));
     }
 
     function clearDraft(form) {
@@ -304,10 +434,22 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) { /* stockage indisponible ou brouillon illisible */ }
         if (!draft || (!draft.content && !draft.rating)) return;
 
+        // Un brouillon enregistré sur le serveur plus récent (ex. depuis un autre appareil) l'emporte
+        const serverDraftAt = Number(form.dataset.serverDraftAt || 0) * 1000;
+        if (serverDraftAt && (!draft.savedAt || draft.savedAt <= serverDraftAt)) {
+            clearDraft(form);
+            return;
+        }
+        form.querySelector('.draft-note')?.remove();
+
         const content = form.querySelector('textarea');
         const field = form.querySelector('.star-field');
-        if (content && draft.content) content.value = draft.content;
+        if (content && draft.content) {
+            content.value = draft.content;
+            updateCharCount(content);
+        }
         if (field && draft.rating) setStarRating(field, Number(draft.rating));
+        if (draft.savedAt) showAutosaveStatus(form, draft.savedAt);
 
         const note = document.createElement('p');
         note.className = 'draft-note';
@@ -317,9 +459,147 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.addEventListener('input', (e) => {
+        if (e.target.matches('textarea[data-char-count]')) updateCharCount(e.target, true);
         const form = e.target.closest('.review-form');
         if (form) saveDraft(form);
     });
+
+    // ==========================================
+    // 5 ter. COMPTEURS DE CARACTÈRES (critique, bio)
+    // ==========================================
+    // « 128 / 3000 » sous le champ : jaune à 90 % de la limite, rouge une fois atteinte.
+    const countAnnouncers = new WeakMap();
+
+    function updateCharCount(area, announce = false) {
+        const meta = area.parentElement ? area.parentElement.querySelector('.field-meta') : null;
+        const counter = meta ? meta.querySelector('.char-count') : null;
+        const max = area.maxLength;
+        if (!counter || max <= 0) return;
+
+        const length = area.value.length;
+        const value = counter.querySelector('[data-char-count-value]');
+        if (value) value.textContent = String(length);
+        counter.classList.toggle('is-near', length >= max * 0.9 && length < max);
+        counter.classList.toggle('is-full', length >= max);
+
+        // Lecteurs d'écran : caractères restants annoncés à l'approche de la limite, après une pause de frappe
+        const live = meta.querySelector('[data-char-count-live]');
+        if (!announce || !live) return;
+        clearTimeout(countAnnouncers.get(area));
+        countAnnouncers.set(area, setTimeout(() => {
+            const remaining = max - area.value.length;
+            if (remaining > max * 0.1) {
+                live.textContent = '';
+            } else if (remaining > 0) {
+                live.textContent = `Il reste ${remaining} caractère${remaining > 1 ? 's' : ''}.`;
+            } else {
+                live.textContent = `Limite de ${max} caractères atteinte.`;
+            }
+        }, 1000));
+    }
+
+    function initCharCounters(root) {
+        root.querySelectorAll('textarea[data-char-count]').forEach((area) => updateCharCount(area));
+    }
+
+    initCharCounters(document);
+
+    // ==========================================
+    // 5 quater. APERÇU DE LA PHOTO DE PROFIL (avant enregistrement)
+    // ==========================================
+    // Mêmes règles que le serveur (ProfileFormType) pour prévenir tout de suite ; le serveur reste seul juge.
+    const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+    const originalAvatars = new WeakMap();
+
+    document.addEventListener('change', (e) => {
+        const fileInput = e.target.closest('[data-avatar-input]');
+        if (fileInput) {
+            previewAvatar(fileInput);
+            return;
+        }
+        const removeBox = e.target.closest('[data-avatar-remove]');
+        if (removeBox) previewAvatarRemoval(removeBox);
+    });
+
+    // Remplace la photo affichée (null : remet la photo d'origine)
+    function setAvatarPreview(box, element) {
+        const current = box.querySelector('.avatar');
+        if (!current) return;
+        if (!originalAvatars.has(box)) originalAvatars.set(box, current);
+        const next = element || originalAvatars.get(box);
+        if (next !== current) current.replaceWith(next);
+    }
+
+    function setAvatarHint(box, message, isError = false) {
+        const hint = box.parentElement.querySelector('[data-avatar-hint]');
+        if (!hint) return;
+        hint.textContent = message;
+        hint.classList.toggle('is-error', isError);
+    }
+
+    function previewAvatar(input) {
+        const box = input.closest('[data-avatar-box]');
+        if (!box) return;
+        const file = input.files && input.files[0];
+        setAvatarPreview(box, null);
+
+        if (!file) {
+            setAvatarHint(box, '');
+            return;
+        }
+        if (!AVATAR_TYPES.includes(file.type)) {
+            input.value = '';
+            setAvatarHint(box, 'Formats acceptés : JPG, PNG, WEBP ou GIF.', true);
+            return;
+        }
+        if (file.size > AVATAR_MAX_BYTES) {
+            input.value = '';
+            const size = (file.size / (1024 * 1024)).toFixed(1).replace('.', ',');
+            setAvatarHint(box, `Image trop lourde (${size} Mo) : 2 Mo maximum.`, true);
+            return;
+        }
+
+        // Lecture en data: URL (autorisée par la CSP, contrairement à blob:)
+        const reader = new FileReader();
+        reader.addEventListener('load', () => {
+            const img = new Image();
+            img.className = 'avatar avatar--preview';
+            img.alt = 'Aperçu de la nouvelle photo';
+            img.addEventListener('load', () => {
+                if (!input.files || input.files[0] !== file) return; // un autre fichier a été choisi entre-temps
+                setAvatarPreview(box, img);
+                const removeBox = box.querySelector('[data-avatar-remove]');
+                if (removeBox) removeBox.checked = false;
+                setAvatarHint(box, 'Aperçu : la nouvelle photo sera enregistrée avec le profil.');
+            });
+            img.addEventListener('error', () => {
+                if (!input.files || input.files[0] !== file) return;
+                input.value = '';
+                setAvatarHint(box, 'Aperçu impossible : ce fichier ne semble pas être une image valide.', true);
+            });
+            img.src = reader.result;
+        });
+        reader.readAsDataURL(file);
+    }
+
+    function previewAvatarRemoval(checkbox) {
+        const box = checkbox.closest('[data-avatar-box]');
+        if (!box) return;
+        if (!checkbox.checked) {
+            setAvatarPreview(box, null);
+            setAvatarHint(box, '');
+            return;
+        }
+        // « Supprimer la photo » l'emporte sur un fichier choisi juste avant
+        const input = box.querySelector('[data-avatar-input]');
+        if (input) input.value = '';
+        const placeholder = document.createElement('div');
+        placeholder.className = 'avatar avatar--preview';
+        placeholder.textContent = box.dataset.initial || '';
+        setAvatarPreview(box, placeholder);
+        setAvatarHint(box, 'La photo actuelle sera supprimée à l\'enregistrement.');
+    }
 
     // ==========================================
     // 6. « LIRE LA SUITE » : bouton affiché seulement si le texte déborde
@@ -339,6 +619,37 @@ document.addEventListener('DOMContentLoaded', () => {
         resizeTimer = setTimeout(initReadMore, 150);
     });
     if (document.fonts) document.fonts.ready.then(initReadMore);
+
+    // ==========================================
+    // 6 bis. MISE EN AVANT : critique ou brouillon tout juste publié, modifié ou enregistré
+    // ==========================================
+    // Le serveur ajoute la classe .is-highlighted (animation CSS) ; on la fait défiler à l'écran si besoin.
+    const highlighted = document.querySelector('.is-highlighted');
+    if (highlighted) {
+        const header = document.querySelector('.site-header');
+        const top = header ? header.getBoundingClientRect().bottom : 0;
+        const rect = highlighted.getBoundingClientRect();
+        if (rect.top < top || rect.bottom > window.innerHeight) {
+            highlighted.scrollIntoView({ block: 'center' });
+        }
+    }
+
+    // ==========================================
+    // 6 ter. ANIMATIONS PONCTUELLES (like, note)
+    // ==========================================
+    // La classe est retirée à la fin de l'animation pour pouvoir la rejouer au prochain clic.
+    const ONE_SHOT_ANIMATIONS = ['is-popping', 'is-ticking-up', 'is-ticking-down', 'is-refused', 'is-bumped'];
+
+    document.addEventListener('animationend', (e) => {
+        if (e.target.classList) e.target.classList.remove(...ONE_SHOT_ANIMATIONS);
+    });
+
+    function replayAnimation(element, className) {
+        if (!element) return;
+        element.classList.remove(className);
+        void element.getBoundingClientRect(); // force le recalcul : l'animation repart même si elle vient d'être jouée
+        element.classList.add(className);
+    }
 
     // ==========================================
     // FONCTIONS UTILITAIRES INTERNES
@@ -396,9 +707,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const errors = field.querySelector('.form-errors');
         if (errors && value) errors.textContent = '';
 
-        const reviewForm = field.closest('.review-form');
-        if (reviewForm && value) saveDraft(reviewForm);
-
         // Groupe radio : une seule demi-étoile atteignable au Tab (la note choisie, sinon la première)
         const halves = [...field.querySelectorAll('.star-picker__half')];
         halves.forEach((half) => {
@@ -408,11 +716,42 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Note choisie par l'utilisateur (clic ou clavier) : affichage, petit rebond du chiffre, brouillon local.
+    // (setStarRating seul sert aussi à l'initialisation et à la restauration : rien à sauvegarder alors.)
+    function pickRating(field, value) {
+        if (!field) return;
+        setStarRating(field, value);
+        replayAnimation(field.querySelector('.rating-display__value'), 'is-bumped');
+        const reviewForm = field.closest('.review-form');
+        if (reviewForm) saveDraft(reviewForm);
+    }
+
     function initStarFields(root) {
         root.querySelectorAll('.star-field').forEach((field) => {
             const input = field.querySelector('.rating-input');
             setStarRating(field, input ? Number(input.value) || 0 : 0);
         });
+    }
+
+    // État d'un bouton like ; animate : le cœur bat (nouveau like) et le compteur défile
+    function setLikeState(button, liked, count, animate) {
+        const heart = button.querySelector('.heart-icon');
+        const countSpan = button.querySelector('.like-count');
+        const becomesLiked = liked && !button.classList.contains('is-liked');
+
+        button.classList.toggle('is-liked', liked);
+        button.setAttribute('aria-pressed', String(liked));
+        if (heart) heart.setAttribute('fill', liked ? 'currentColor' : 'none');
+
+        if (countSpan && countSpan.textContent.trim() !== String(count)) {
+            const up = count > Number(countSpan.textContent);
+            countSpan.textContent = String(count);
+            if (animate) {
+                countSpan.classList.remove('is-ticking-up', 'is-ticking-down');
+                replayAnimation(countSpan, up ? 'is-ticking-up' : 'is-ticking-down');
+            }
+        }
+        if (animate && becomesLiked) replayAnimation(heart, 'is-popping');
     }
     function openModal(dialogEl) {
         if (!dialogEl) return;
@@ -433,7 +772,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadModalContent(url) {
-        if (modalBody) modalBody.innerHTML = '<p class="loading-text">Chargement...</p>';
+        if (modalBody) modalBody.innerHTML = '<p class="loading-text"><span class="spinner" aria-hidden="true"></span> Chargement…</p>';
 
         fetch(url)
             .then(async (response) => {
@@ -445,6 +784,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (modalBody) {
                     modalBody.innerHTML = html;
                     initStarFields(modalBody);
+                    initCharCounters(modalBody);
                     modalBody.querySelectorAll('.review-form').forEach(restoreDraft);
                     focusFirst(modalBody);
                 }
@@ -455,18 +795,46 @@ document.addEventListener('DOMContentLoaded', () => {
             });
     }
 
-    function setFormBusy(form, busy) {
-        const submit = form.querySelector('[type="submit"]');
+    // Bouton cliqué : roue + libellé de chargement ; tous les boutons d'envoi sont bloqués pendant l'envoi
+    function setFormBusy(form, busy, submitter = null) {
+        const buttons = [...form.querySelectorAll('[type="submit"]')];
+        const submit = submitter || buttons.find((b) => !b.classList.contains('btn-save-draft')) || buttons[0];
         form.dataset.submitting = busy ? 'true' : '';
         form.setAttribute('aria-busy', String(busy));
+        buttons.forEach((b) => { b.disabled = busy; });
         if (!submit) return;
         if (busy) {
+            const label = submit.classList.contains('btn-save-draft') ? 'Enregistrement…' : 'Publication…';
             submit.dataset.label = submit.textContent;
-            submit.innerHTML = '<span class="spinner" aria-hidden="true"></span> Publication…';
+            submit.innerHTML = `<span class="spinner" aria-hidden="true"></span> ${label}`;
         } else if (submit.dataset.label) {
             submit.textContent = submit.dataset.label;
         }
-        submit.disabled = busy;
+    }
+
+    // Formulaires des pages : roue dans le bouton cliqué jusqu'à l'affichage de la page suivante, sans second envoi
+    function markFormBusy(form, submitter = null) {
+        const button = submitter || form.querySelector('[type="submit"]');
+        form.dataset.submitting = 'true';
+        form.setAttribute('aria-busy', 'true');
+        if (button && button.tagName === 'BUTTON' && !button.querySelector('.spinner')) {
+            button.classList.add('is-busy');
+            button.insertAdjacentHTML('afterbegin', '<span class="spinner" aria-hidden="true"></span>');
+        }
+        // Désactivation au tour suivant : un bouton désactivé tout de suite serait retiré des données envoyées
+        setTimeout(() => {
+            form.querySelectorAll('[type="submit"]').forEach((b) => { b.disabled = true; });
+        }, 0);
+    }
+
+    function resetFormBusy(form) {
+        delete form.dataset.submitting;
+        form.removeAttribute('aria-busy');
+        form.querySelectorAll('[type="submit"]').forEach((b) => {
+            b.disabled = false;
+            b.classList.remove('is-busy');
+            b.querySelector(':scope > .spinner')?.remove();
+        });
     }
 
     function showFormAlert(form, message) {
@@ -480,12 +848,15 @@ document.addEventListener('DOMContentLoaded', () => {
         alert.textContent = message;
     }
 
-    function handleAjaxFormPost(form) {
+    function handleAjaxFormPost(form, submitter = null) {
         // Empêche les envois multiples (double clic / spam du bouton)
         if (form.dataset.submitting === 'true') return;
-        setFormBusy(form, true);
 
+        // Le nom du bouton cliqué (ex. save_draft) doit faire partie des données envoyées
         const formData = new FormData(form);
+        if (submitter && submitter.name) formData.append(submitter.name, submitter.value);
+        setFormBusy(form, true, submitter);
+
         fetch(form.action, {
             method: 'POST',
             body: formData,
@@ -497,6 +868,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (modalBody) {
                     modalBody.innerHTML = await res.text();
                     initStarFields(modalBody);
+                    initCharCounters(modalBody);
                 }
                 return;
             }
@@ -508,12 +880,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.location.href = data.redirect;
                 return;
             }
-            setFormBusy(form, false);
+            setFormBusy(form, false, submitter);
             showFormAlert(form, data.message || 'La publication a échoué, réessaie.');
         })
         .catch((err) => {
             console.error('Erreur traitement formulaire AJAX :', err);
-            setFormBusy(form, false);
+            setFormBusy(form, false, submitter);
             showFormAlert(form, 'Connexion impossible, vérifie ton réseau et réessaie.');
         });
     }

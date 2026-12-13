@@ -47,7 +47,7 @@
                             {% if app.user %}
                                 <li><a href="{{ path('app_profile') }}" class="{{ onOwnProfile or route == 'app_profile_edit' ? 'is-active' }}">Mon profil</a></li>
                                 <li class="site-nav__user">{{ app.user.username }}</li>
-                                <li class="site-nav__push"><a href="{{ logout_path() }}">Déconnexion</a></li>
+                                <li class="site-nav__push"><a href="{{ logout_path() }}" data-logout-confirm aria-haspopup="dialog">Déconnexion</a></li>
                             {% else %}
                                 <li><a href="{{ path('app_login') }}" class="{{ route == 'app_login' ? 'is-active' }}">Connexion</a></li>
                                 {% if registration_enabled %}
@@ -66,16 +66,16 @@
         {% endblock %}
 
         <main id="main" tabindex="-1">
-            {% for message in app.flashes('success') %}
-                <div class="container">
-                    <div class="flash-message" role="status">{{ message }}</div>
-                </div>
-            {% endfor %}
-            {% for message in app.flashes('error') %}
-                <div class="container">
-                    <div class="flash-message flash-message--error" role="alert">{{ message }}</div>
-                </div>
-            {% endfor %}
+            {# Messages flash en toasts : affichés en bas de l'écran, mais lus en premier (début du contenu principal) #}
+            <div class="toasts" id="toasts">
+                {% for message in app.flashes('success') %}
+                    {{ include('_toast.html.twig', { message: message, type: 'success' }) }}
+                {% endfor %}
+                {% for message in app.flashes('error') %}
+                    {{ include('_toast.html.twig', { message: message, type: 'error' }) }}
+                {% endfor %}
+            </div>
+            <template id="toast-template">{{ include('_toast.html.twig', { message: '', type: 'success' }) }}</template>
             {% block body %}{% endblock %}
         </main>
 
@@ -145,6 +145,25 @@
             </dialog>
         {% endif %}
 
+        {# Confirmation de la déconnexion (ouverte par app.js sur les liens [data-logout-confirm] ; sans JS, le lien déconnecte directement) #}
+        {% if app.user %}
+            <dialog id="logout-modal" class="app-modal app-modal--compact" aria-labelledby="logout-title" aria-describedby="logout-text">
+                <div class="modal-header">
+                    <h2 id="logout-title">Déconnexion</h2>
+                    <button type="button" class="modal-close-btn" data-close-dialog="logout-modal" aria-label="Fermer">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p class="logout-confirm__text" id="logout-text">Tu veux vraiment te déconnecter, {{ app.user.username }} ?</p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn" data-close-dialog="logout-modal" autofocus>Annuler</button>
+                        <a href="{{ logout_path() }}" class="btn btn--accent logout-confirm__ok">Se déconnecter</a>
+                    </div>
+                </div>
+            </dialog>
+        {% endif %}
+
         {# Pop-up À propos & Changelog #}
         <dialog id="about-modal" class="app-modal" aria-labelledby="about-title">
             <div class="modal-header">
@@ -168,6 +187,20 @@
                 <section class="about-section">
                     <h3>Changelog</h3>
                     <ul class="changelog-list">
+                        <li>
+                            <strong>v1.2.0 (14/12/2026) :</strong> paramètres du compte : changement d'adresse e-mail
+                            (confirmé par un lien envoyé à la nouvelle adresse, l'ancienne est prévenue et peut annuler)
+                            et de mot de passe, « Mot de passe oublié ? » sur la page de connexion. Brouillons de critiques
+                            enregistrés sur ton compte, à reprendre depuis ton profil ou « + Critique ». Recherche de l'accueil
+                            plus compacte, avec la proposition d'écrire la première critique quand elle ne trouve rien.
+                            Retours visuels sur chaque action : messages discrets, like instantané, critique mise en avant
+                            après publication, compteur de caractères, aperçu de la photo de profil. Confirmation avant
+                            la déconnexion.
+                        </li>
+                        <li>
+                            <strong>v1.1.1 (04/12/2026) :</strong> aperçu soigné des liens partagés (réseaux sociaux,
+                            messageries) et mise à jour de sécurité.
+                        </li>
                         <li>
                             <strong>v1.1.0 (12/11/2026) :</strong> pages Mentions légales, CGU et Politique de confidentialité,
                             suppression de son compte depuis « Modifier le profil », brouillon automatique des critiques

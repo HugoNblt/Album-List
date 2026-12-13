@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nouveau mot de passe{% endblock %}
+
+{% block body %}
+<div class="register-container">
+    <div class="register-card">
+        <h1>Nouveau mot de passe</h1>
+
+        {{ form_start(form, {'attr': {'novalidate': 'novalidate'}}) }}
+            {{ include('_password_fields.html.twig', {field: form.newPassword}) }}
+
+            <button type="submit" class="btn-primary-submit">Enregistrer</button>
+        {{ form_end(form) }}
+    </div>
+</div>
+{% endblock %}

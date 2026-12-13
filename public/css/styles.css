@@ -13,6 +13,7 @@
     --muted: #9498aa;
     --placeholder: #8a8ea0;
     --accent: #ebba38;
+    --accent-wash: rgba(235, 186, 56, 0.12); /* fond de mise en avant (critique tout juste publiée) */
     --success: #2ecc71;
     --danger: #e63946;
     --danger-soft: #f08a93;
@@ -206,6 +207,7 @@ main:focus {
     text-transform: uppercase;
     white-space: nowrap;
     cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn:hover {
@@ -245,6 +247,14 @@ main:focus {
 .btn--danger:hover {
     border-color: var(--danger-soft);
     color: var(--danger-soft);
+}
+
+/* Appui : le bouton s'enfonce d'un pixel */
+.btn:active:not(:disabled),
+.btn-primary-submit:active:not(:disabled),
+.owner-action:active:not(:disabled),
+.history-link:active {
+    transform: translateY(1px);
 }
 
 /* ==========================================================================
@@ -438,17 +448,96 @@ a.site-footer__link {
 }
 
 /* ==========================================================================
-   6. MESSAGES FLASH & ÉTATS VIDES
+   6. MESSAGES (toasts) & ÉTATS VIDES
    ========================================================================== */
-.flash-message {
-    margin-top: 16px;
-    padding: 12px 16px;
-    border: 1px solid var(--success);
-    color: var(--success);
+/* Toasts : messages discrets en bas de l'écran (à droite sur grand écran).
+   Succès (.toast--auto) : disparition automatique, en pause au survol, au focus et quand l'onglet est masqué ;
+   erreurs : restent jusqu'à fermeture. */
+.toasts {
+    position: fixed;
+    right: var(--gutter);
+    bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+    left: var(--gutter);
+    z-index: 150;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.toast {
+    --toast-shift: 8px;
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    align-items: flex-start;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    color: var(--text);
+    pointer-events: auto;
+    animation: toast-in 0.24s ease-out both;
+}
+
+.toast--error {
+    border-left-color: var(--danger-soft);
+}
+
+.toast__text {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 0 12px 14px;
     font-family: var(--font-mono);
     font-size: var(--fs-sm);
-    letter-spacing: 1px;
-    text-transform: uppercase;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.toast__close {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.toast__close:hover,
+.toast__close:focus-visible {
+    color: var(--text);
+}
+
+.toast--auto {
+    animation: toast-in 0.24s ease-out both, toast-out 0.3s ease-in 5s forwards;
+}
+
+/* Texte long : affiché plus longtemps */
+.toast--auto.toast--long {
+    animation-delay: 0s, 9s;
+}
+
+.toast--auto:hover,
+.toast--auto:focus-within,
+.toasts.is-paused .toast--auto {
+    animation-play-state: paused;
+}
+
+/* Fermeture (croix) */
+.toasts .toast.is-leaving {
+    animation: toast-out 0.18s ease-in forwards;
+}
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(var(--toast-shift)); }
+}
+
+@keyframes toast-out {
+    to { opacity: 0; transform: translateY(var(--toast-shift)); visibility: hidden; }
 }
 
 .empty-state {
@@ -457,6 +546,22 @@ a.site-footer__link {
     border: 1px dashed var(--line);
     color: var(--muted);
     text-align: center;
+}
+
+/* Recherche sans résultat : proposer d'écrire la première critique */
+.empty-state__action {
+    max-width: 100%;
+    min-height: 48px;
+    margin-top: 16px;
+    white-space: normal;
+}
+
+.empty-state__hint {
+    margin-top: 12px;
+}
+
+.empty-state__hint a {
+    color: var(--accent);
 }
 
 /* ==========================================================================
@@ -510,11 +615,6 @@ a.site-footer__link {
     min-height: 52px;
 }
 
-.search-block--hero {
-    padding-bottom: 32px;
-    border-bottom: 1px solid var(--line);
-}
-
 @media (min-width: 768px) {
     .search-block {
         gap: 16px 24px;
@@ -532,10 +632,6 @@ a.site-footer__link {
     .search-block__actions .btn {
         min-height: 56px;
         padding: 0 28px;
-    }
-
-    .search-block--hero {
-        padding-bottom: 56px;
     }
 }
 
@@ -568,6 +664,64 @@ a.site-footer__link {
     .section-head {
         margin: 48px 0 40px;
     }
+}
+
+/* Accueil : titre à gauche ; compteur + recherche compacte à droite (en dessous sur mobile) */
+.home-head {
+    align-items: flex-end;
+}
+
+.home-head__side {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (min-width: 768px) {
+    .home-head__side {
+        flex: 0 1 460px;
+        align-items: flex-end;
+    }
+}
+
+.search-compact {
+    display: flex;
+    width: 100%;
+}
+
+.search-compact__input {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-radius: 0;
+    background: var(--field);
+    color: var(--text);
+    font-size: 1rem; /* ≥16px : évite le zoom automatique sur iOS */
+}
+
+.search-compact__input::placeholder {
+    color: var(--placeholder);
+}
+
+.search-compact__input:focus {
+    border-color: var(--accent);
+}
+
+.search-compact .btn {
+    min-height: 48px;
+    padding: 0 16px;
+}
+
+.search-compact__reset {
+    border-left: 0;
+}
+
+.section-head--tight {
+    margin-top: 0;
 }
 
 /* Profils trouvés */
@@ -925,6 +1079,7 @@ a.site-footer__link {
     font: inherit;
     letter-spacing: inherit;
     cursor: pointer;
+    transition: color 0.15s ease;
 }
 
 .like-btn:hover,
@@ -934,6 +1089,52 @@ a.site-footer__link {
 
 .like-btn .heart-icon {
     flex-shrink: 0;
+    transition: transform 0.12s ease;
+}
+
+.like-btn:active .heart-icon {
+    transform: scale(0.86);
+}
+
+.like-count {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Like : le cœur bat et le compteur défile (classes ajoutées puis retirées par app.js) */
+.heart-icon.is-popping {
+    animation: heart-pop 0.42s ease-out;
+}
+
+.like-count.is-ticking-up {
+    animation: count-up 0.24s ease-out;
+}
+
+.like-count.is-ticking-down {
+    animation: count-down 0.24s ease-out;
+}
+
+/* Like refusé (hors ligne, trop de likes) : petit « non » de la tête */
+.like-btn.is-refused {
+    animation: refuse 0.32s ease-in-out;
+}
+
+@keyframes heart-pop {
+    0% { transform: scale(0.8); }
+    45% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+}
+
+@keyframes count-up {
+    from { opacity: 0.2; transform: translateY(6px); }
+}
+
+@keyframes count-down {
+    from { opacity: 0.2; transform: translateY(-6px); }
+}
+
+@keyframes refuse {
+    25% { transform: translateX(-3px); }
+    75% { transform: translateX(3px); }
 }
 
 .history-link {
@@ -1339,10 +1540,23 @@ a.site-footer__link {
 .app-modal[open] {
     display: flex;
     flex-direction: column;
+    animation: modal-in 0.2s ease-out;
 }
 
 .app-modal::backdrop {
     background: rgba(10, 11, 17, 0.8);
+}
+
+.app-modal[open]::backdrop {
+    animation: backdrop-in 0.2s ease-out;
+}
+
+@keyframes modal-in {
+    from { opacity: 0; transform: translateY(var(--enter-shift, 12px)); }
+}
+
+@keyframes backdrop-in {
+    from { opacity: 0; }
 }
 
 @media (min-width: 768px) {
@@ -1417,6 +1631,11 @@ a.site-footer__link {
     font-size: var(--fs-sm);
     letter-spacing: 1px;
     text-transform: uppercase;
+}
+
+.loading-text .spinner {
+    margin-right: 8px;
+    vertical-align: -2px;
 }
 
 /* À propos */
@@ -1620,6 +1839,16 @@ a.site-footer__link {
     line-height: 0.85;
 }
 
+/* Note choisie : le chiffre rebondit brièvement */
+.rating-display__value.is-bumped {
+    transform-origin: left bottom;
+    animation: bump 0.24s ease-out;
+}
+
+@keyframes bump {
+    from { transform: scale(1.12); }
+}
+
 .rating-display__max {
     color: var(--muted);
     font-family: var(--font-mono);
@@ -1713,10 +1942,28 @@ a.site-footer__link {
     min-height: 52px;
 }
 
+/* Trois boutons (Retour, Brouillon, Publier) : marges intérieures réduites sur mobile */
+.modal-actions .btn {
+    padding: 0 14px;
+}
+
 @media (min-width: 768px) {
     .modal-actions {
         margin: 24px -24px -24px;
         padding: 16px 24px;
+    }
+}
+
+/* Confirmation de la déconnexion : petite fenêtre */
+.logout-confirm__text {
+    color: var(--text-2);
+    font-size: 1.125rem;
+    line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+    .app-modal--compact {
+        max-width: 440px;
     }
 }
 
@@ -1909,6 +2156,7 @@ textarea.form-input {
     letter-spacing: 1.5px;
     text-transform: uppercase;
     cursor: pointer;
+    transition: background-color 0.15s ease;
 }
 
 .btn-primary-submit:hover {
@@ -2006,12 +2254,32 @@ textarea.form-input {
     opacity: 0.75;
 }
 
+/* Formulaires des pages : roue dans le bouton cliqué jusqu'à l'affichage de la page suivante */
+.is-busy {
+    cursor: progress;
+}
+
+.btn-primary-submit:disabled,
+.owner-action:disabled {
+    cursor: progress;
+    opacity: 0.75;
+}
+
+.is-busy .spinner {
+    margin-right: 8px;
+    vertical-align: -2px;
+}
+
+.btn.is-busy .spinner {
+    margin-right: 0; /* .btn espace déjà ses éléments (gap) */
+}
+
 /* Barre de progression indéterminée en haut de la modale pendant l'envoi */
-form[aria-busy="true"] {
+.app-modal form[aria-busy="true"] {
     position: relative;
 }
 
-form[aria-busy="true"]::before {
+.app-modal form[aria-busy="true"]::before {
     position: absolute;
     top: -20px;
     right: -16px;
@@ -2032,9 +2300,90 @@ form[aria-busy="true"]::before {
 /* ==========================================================================
    17. MESSAGES D'ERREUR & ZONE SENSIBLE (suppression du compte)
    ========================================================================== */
-.flash-message--error {
-    border-color: var(--danger-soft);
-    color: var(--danger-soft);
+/* Paramètres du compte (adresse e-mail) */
+.settings-section {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+}
+
+.settings-section__title {
+    margin-bottom: 8px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.settings-section__text {
+    margin-bottom: 16px;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+.settings-section__value {
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.settings-section__submit {
+    width: 100%;
+    min-height: 48px;
+}
+
+.settings-section .form-hint {
+    margin-bottom: 12px;
+}
+
+/* Changement d'adresse en attente de confirmation */
+.settings-pending {
+    margin-bottom: 20px;
+    padding: 14px 16px;
+    border: 1px solid var(--accent);
+}
+
+.settings-pending__text {
+    margin-bottom: 12px;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+.settings-pending__text--last {
+    margin-bottom: 0;
+}
+
+.settings-pending__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.settings-pending__actions .btn {
+    min-height: 44px;
+}
+
+/* Pages « mot de passe oublié » / liens reçus par e-mail */
+.register-intro {
+    margin-bottom: 20px;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.register-intro a,
+.login-forgot a {
+    color: var(--accent);
+}
+
+.login-forgot {
+    margin: -4px 0 16px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    text-align: right;
 }
 
 .danger-zone {
@@ -2192,6 +2541,106 @@ form[aria-busy="true"]::before {
     min-height: 52px;
 }
 
+/* Brouillons enregistrés (profil + modale « + Critique ») */
+.drafts-section {
+    margin-bottom: 8px;
+}
+
+.draft-list {
+    margin: 0 0 24px;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+}
+
+.draft-item {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.draft-item .cover {
+    width: 56px;
+}
+
+.draft-item__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.draft-item__title {
+    font-stretch: 75%;
+    font-weight: 800;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.draft-item__artist {
+    color: var(--text-2);
+}
+
+.draft-item__meta {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+}
+
+.draft-item__excerpt {
+    margin-top: 4px;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.draft-item__actions {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 8px;
+}
+
+@media (min-width: 768px) {
+    .draft-item {
+        grid-template-columns: 72px 1fr auto;
+        align-items: center;
+    }
+
+    .draft-item .cover {
+        width: 72px;
+    }
+
+    .draft-item__actions {
+        grid-column: auto;
+    }
+}
+
+.modal-drafts {
+    margin-top: 24px;
+}
+
+.modal-drafts .eyebrow {
+    margin-bottom: 8px;
+}
+
+/* La modale est étroite : actions toujours sous le texte */
+.modal-drafts .draft-item {
+    grid-template-columns: 56px 1fr;
+}
+
+.modal-drafts .draft-item .cover {
+    width: 56px;
+}
+
+.modal-drafts .draft-item__actions {
+    grid-column: 1 / -1;
+}
+
 /* Bandeau « brouillon restauré » en haut du formulaire de critique */
 .draft-note {
     margin-bottom: 16px;
@@ -2201,4 +2650,117 @@ form[aria-busy="true"]::before {
     font-family: var(--font-mono);
     font-size: var(--fs-xs);
     letter-spacing: 0.5px;
+}
+
+/* ==========================================================================
+   20. RETOURS VISUELS (compteurs, sauvegarde, aperçu, mise en avant)
+   ========================================================================== */
+/* Sous une zone de texte : sauvegarde automatique ou aide à gauche, compteur de caractères à droite */
+.field-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 1.5em;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+}
+
+.form-group .field-meta {
+    margin-top: 8px;
+}
+
+.field-meta .form-hint {
+    margin: 0;
+}
+
+.field-meta__save,
+.char-count {
+    font-family: var(--font-mono);
+}
+
+.field-meta__save {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.field-meta__save.is-visible {
+    opacity: 1;
+}
+
+.field-meta__save.is-warning {
+    color: var(--danger-soft);
+}
+
+.char-count {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+}
+
+/* À 90 % de la limite : jaune ; limite atteinte : rouge */
+.char-count.is-near {
+    color: var(--accent);
+}
+
+.char-count.is-full {
+    color: var(--danger-soft);
+}
+
+/* Aperçu de la photo de profil, pas encore enregistrée : filet pointillé */
+.avatar--preview {
+    outline: 1px dashed var(--accent);
+    outline-offset: 3px;
+}
+
+.avatar-hint:empty {
+    margin: 0;
+}
+
+.form-hint.is-error {
+    color: var(--danger-soft);
+}
+
+/* Critique ou brouillon tout juste publié, modifié ou enregistré : fond et filet jaunes qui s'estompent */
+.is-highlighted {
+    animation: highlight 2.6s ease-out 0.2s both;
+}
+
+@keyframes highlight {
+    from {
+        outline: 1px solid var(--accent);
+        outline-offset: -1px;
+        background-color: var(--accent-wash);
+    }
+    to {
+        outline: 1px solid transparent;
+        outline-offset: -1px;
+        background-color: transparent;
+    }
+}
+
+/* Moins d'animations demandées par l'appareil : plus de mouvement, seulement des fondus */
+@media (prefers-reduced-motion: reduce) {
+    .toast {
+        --toast-shift: 0px;
+    }
+
+    .app-modal {
+        --enter-shift: 0px;
+    }
+
+    .heart-icon.is-popping,
+    .like-count.is-ticking-up,
+    .like-count.is-ticking-down,
+    .like-btn.is-refused,
+    .rating-display__value.is-bumped {
+        animation: none;
+    }
+
+    .like-btn:active .heart-icon {
+        transform: none;
+    }
 }

@@ -7,3 +7,10 @@
         <button type="submit" class="btn btn--accent">Chercher →</button>
     </div>
 </form>
+
+{% if drafts|default([]) is not empty %}
+    <section class="modal-drafts" aria-labelledby="modal-drafts-title">
+        <h3 class="eyebrow" id="modal-drafts-title">Reprendre un brouillon</h3>
+        {{ include('draft/_list.html.twig', { drafts: drafts, withDelete: false }) }}
+    </section>
+{% endif %}

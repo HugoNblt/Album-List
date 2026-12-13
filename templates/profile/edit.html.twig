@@ -9,9 +9,9 @@
 
         {{ form_start(form, {'attr': {'novalidate': 'novalidate'}}) }}
 
-            {# Photo de profil #}
+            {# Photo de profil : aperçu immédiat du fichier choisi (app.js), appliqué à l'enregistrement #}
             <div class="form-group">
-                <div class="profile-edit-avatar">
+                <div class="profile-edit-avatar" data-avatar-box data-initial="{{ app.user.username|first|upper }}">
                     {% if app.user.avatar %}
                         <img src="{{ asset('uploads/avatars/' ~ app.user.avatar) }}" alt="Photo de profil actuelle" class="avatar">
                     {% else %}
@@ -22,7 +22,7 @@
                         {{ form_widget(form.avatarFile) }}
                         {% if app.user.avatar %}
                             <label class="profile-edit-checkbox">
-                                {{ form_widget(form.removeAvatar) }}
+                                {{ form_widget(form.removeAvatar, { attr: { 'data-avatar-remove': 'true' } }) }}
                                 {{ form.removeAvatar.vars.label }}
                             </label>
                         {% else %}
@@ -30,6 +30,7 @@
                         {% endif %}
                     </div>
                 </div>
+                <p class="form-hint avatar-hint" data-avatar-hint aria-live="polite"></p>
                 {% for error in form.avatarFile.vars.errors %}
                     <div class="form-error">{{ error.message }}</div>
                 {% endfor %}
@@ -48,7 +49,11 @@
             <div class="form-group">
                 {{ form_label(form.bio) }}
                 {{ form_widget(form.bio) }}
-                <p class="form-hint" id="bio-hint">Entrée pour enregistrer, Maj + Entrée pour aller à la ligne.</p>
+                <div class="field-meta">
+                    <p class="form-hint" id="bio-hint">Entrée pour enregistrer, Maj + Entrée pour aller à la ligne.</p>
+                    <span class="char-count" id="bio-count"><span data-char-count-value>{{ form.bio.vars.value|length }}</span> / {{ form.bio.vars.attr.maxlength }}<span class="sr-only"> caractères</span></span>
+                    <span class="sr-only" aria-live="polite" data-char-count-live></span>
+                </div>
                 {% for error in form.bio.vars.errors %}
                     <div class="form-error">{{ error.message }}</div>
                 {% endfor %}
@@ -61,6 +66,83 @@
         <div class="register-footer-link">
             <a href="{{ path('app_profile') }}">Retour au profil</a>
         </div>
+
+        {# Adresse e-mail (identifiant de connexion) #}
+        <section class="settings-section" aria-labelledby="email-settings-title">
+            <h2 id="email-settings-title" class="settings-section__title">Adresse e-mail</h2>
+            <p class="settings-section__text">
+                Adresse actuelle : <strong class="settings-section__value">{{ app.user.email }}</strong><br>
+                Elle te sert à te connecter et n'est jamais affichée publiquement.
+            </p>
+
+            {% if hasPlaceholderEmail %}
+                <div class="settings-pending" role="status">
+                    <p class="settings-pending__text settings-pending__text--last">
+                        <strong>Adresse provisoire de la bêta.</strong> Remplace-la par ta vraie adresse : le changement
+                        est immédiat (sans e-mail de confirmation), vérifie bien ta saisie. Elle servira ensuite à te connecter
+                        et à récupérer ton compte si tu oublies ton mot de passe.
+                    </p>
+                </div>
+            {% endif %}
+
+            {% if pendingEmailChange %}
+                <div class="settings-pending" role="status">
+                    <p class="settings-pending__text">
+                        En attente de confirmation : <strong class="settings-section__value">{{ pendingEmailChange.newEmail }}</strong>.
+                        Ouvre le lien envoyé à cette adresse pour terminer le changement.
+                    </p>
+                    <div class="settings-pending__actions">
+                        <form method="post" action="{{ path('app_profile_email_resend') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('email_change_resend') }}">
+                            <button type="submit" class="btn btn--light">Renvoyer le lien</button>
+                        </form>
+                        <form method="post" action="{{ path('app_profile_email_cancel') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('email_change_cancel') }}">
+                            <button type="submit" class="btn">Annuler</button>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
+
+            {{ form_start(emailForm, {'attr': {'novalidate': 'novalidate', 'class': 'email-form'}}) }}
+                {% for error in emailForm.vars.errors %}
+                    <div class="form-alert" role="alert">{{ error.message }}</div>
+                {% endfor %}
+
+                {{ include('_form_field.html.twig', {field: emailForm.newEmail}) }}
+                {{ include('_form_field.html.twig', {field: emailForm.currentPassword}) }}
+
+                {% if not hasPlaceholderEmail %}
+                    <p class="form-hint">Un lien de confirmation sera envoyé à la nouvelle adresse ; l'actuelle sera prévenue.</p>
+                {% endif %}
+                <button type="submit" class="btn btn--light settings-section__submit">Changer d'adresse</button>
+            {{ form_end(emailForm) }}
+        </section>
+
+        {# Mot de passe #}
+        <section class="settings-section" aria-labelledby="password-settings-title">
+            <h2 id="password-settings-title" class="settings-section__title">Mot de passe</h2>
+            {% if hasPlaceholderEmail %}
+                <p class="settings-pending settings-pending__text settings-pending__text--last password-locked" role="note">
+                    Change d'abord ton adresse e-mail (ci-dessus) : sans adresse valide, tu ne pourrais pas récupérer
+                    ton compte en cas d'oubli du mot de passe.
+                </p>
+                {% do passwordForm.setRendered %}
+            {% else %}
+            <p class="settings-section__text">Tes autres appareils seront déconnectés et une alerte sera envoyée à ton adresse e-mail.</p>
+
+            {{ form_start(passwordForm, {'attr': {'novalidate': 'novalidate', 'class': 'password-form'}}) }}
+                {% for error in passwordForm.vars.errors %}
+                    <div class="form-alert" role="alert">{{ error.message }}</div>
+                {% endfor %}
+
+                {{ include('_form_field.html.twig', {field: passwordForm.currentPassword}) }}
+                {{ include('_password_fields.html.twig', {field: passwordForm.newPassword}) }}
+
+                <button type="submit" class="btn btn--light settings-section__submit">Changer de mot de passe</button>
+            {{ form_end(passwordForm) }}
+            {% endif %}
+        </section>
 
         {# Zone sensible : suppression définitive du compte #}
         <section class="danger-zone" aria-labelledby="danger-zone-title">

@@ -20,3 +20,13 @@ framework:
             policy: sliding_window
             limit: 20
             interval: '1 minute'
+        # « Mot de passe oublié » : 5 demandes par heure et par adresse IP
+        password_reset_request:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+        # Paramètres sensibles du compte (changement d'e-mail ou de mot de passe) : 5 tentatives par quart d'heure et par utilisateur
+        account_settings:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'

@@ -8,6 +8,7 @@ use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Mime\Email;
 
 /**
  * Base des tests fonctionnels : client HTTP + fabriques de données.
@@ -81,6 +82,49 @@ abstract class AppWebTestCase extends WebTestCase
         $this->em()->clear();
 
         return $this->em()->find($entity::class, $entity->getId());
+    }
+
+    /** E-mail du compte tel qu'enregistré en base. */
+    protected function emailOf(User $user): ?string
+    {
+        $fresh = $this->reload($user);
+        self::assertInstanceOf(User::class, $fresh);
+
+        return $fresh->getEmail();
+    }
+
+    /**
+     * E-mails envoyés pendant la dernière requête (avant un éventuel followRedirect()).
+     *
+     * @return list<Email>
+     */
+    protected function sentEmails(): array
+    {
+        return array_values(array_filter(self::getMailerMessages(), static fn ($m) => $m instanceof Email));
+    }
+
+    /** Premier e-mail envoyé à cette adresse pendant la dernière requête. */
+    protected function emailTo(string $address): Email
+    {
+        foreach ($this->sentEmails() as $email) {
+            foreach ($email->getTo() as $to) {
+                if ($to->getAddress() === $address) {
+                    return $email;
+                }
+            }
+        }
+
+        self::fail(sprintf('Aucun e-mail envoyé à %s.', $address));
+    }
+
+    /** Lien de l'application contenu dans la version texte d'un e-mail (chemin commençant par $pathPrefix). */
+    protected function linkIn(Email $email, string $pathPrefix): string
+    {
+        $text = (string) $email->getTextBody();
+        self::assertMatchesRegularExpression('#https?://[^/\s]+' . preg_quote($pathPrefix, '#') . '\S*#', $text);
+        preg_match('#https?://[^/\s]+(' . preg_quote($pathPrefix, '#') . '\S*)#', $text, $m);
+
+        return $m[1];
     }
 
     /** Envoie le formulaire d'écriture d'une critique (le jeton CSRF vient du formulaire affiché). */
