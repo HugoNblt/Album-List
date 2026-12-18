@@ -44,6 +44,36 @@ class PasswordTest extends AppWebTestCase
         self::assertCount(1, $crawler->filter('a[href="/reset-password"]'));
     }
 
+    public function testForgottenPasswordFromProfile(): void
+    {
+        $user = $this->createUser();
+        $this->client->loginUser($user);
+
+        $crawler = $this->client->request('GET', '/profile/edit');
+        $this->client->click($crawler->filter('#mot-de-passe .settings-forgot a')->link());
+
+        // Adresse du compte déjà remplie, retour vers le profil
+        self::assertSelectorExists('input[type="email"][value="alice@example.test"]');
+        self::assertSelectorExists('.register-footer-link a[href="/profile/edit"]');
+        $this->client->submitForm('Envoyer le lien');
+        $link = $this->linkIn($this->emailTo('alice@example.test'), '/reset-password/reset/');
+
+        $this->client->request('GET', $link);
+        $this->client->followRedirect();
+        $this->client->submitForm('Enregistrer', [
+            'reset_password_form[newPassword][first]' => self::NEW_PASSWORD,
+            'reset_password_form[newPassword][second]' => self::NEW_PASSWORD,
+        ]);
+
+        // Toutes les sessions sont fermées, celle-ci comprise : reconnexion avec le nouveau mot de passe
+        self::assertResponseRedirects('/login');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('#toasts .toast', 'connecte-toi avec ton nouveau mot de passe');
+        $this->client->request('GET', '/profile');
+        self::assertResponseRedirects('/login');
+        $this->assertCanLogIn('alice@example.test', self::NEW_PASSWORD);
+    }
+
     public function testUnknownEmailGetsSameAnswerAndNoEmail(): void
     {
         $this->requestReset('inconnu@example.test');
@@ -248,7 +278,7 @@ class PasswordTest extends AppWebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.password-form .form-error', 'Mot de passe incorrect');
+        self::assertSelectorTextContains('#mot-de-passe details[open] .password-form .form-error', 'Mot de passe incorrect');
         self::assertCount(0, $this->sentEmails());
         self::assertSame($oldHash, $this->passwordOf($user));
     }

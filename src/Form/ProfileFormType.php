@@ -17,6 +17,12 @@ use Symfony\Component\Validator\Constraints\Image;
  */
 class ProfileFormType extends AbstractType
 {
+    /**
+     * Une image légère peut annoncer des dimensions énormes et saturer la mémoire une fois décompressée
+     * (4 octets par pixel) : 25 Mpx, soit une photo de téléphone de 24 Mpx, prennent déjà 100 Mo.
+     */
+    public const AVATAR_MAX_PIXELS = 25_000_000;
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
@@ -44,13 +50,16 @@ class ProfileFormType extends AbstractType
                 'mapped' => false,
                 'required' => false,
                 // data-avatar-input : aperçu de la photo choisie avant l'enregistrement (voir app.js)
-                'attr' => ['class' => 'form-input', 'accept' => 'image/jpeg,image/png,image/webp,image/gif', 'data-avatar-input' => 'true'],
+                'attr' => ['class' => 'form-input', 'accept' => 'image/jpeg,image/png,image/webp,image/gif', 'data-avatar-input' => 'true', 'data-max-pixels' => self::AVATAR_MAX_PIXELS],
                 'constraints' => [
                     new Image(
                         maxSize: '2M',
                         mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+                        maxPixels: self::AVATAR_MAX_PIXELS,
                         mimeTypesMessage: 'Formats acceptés : JPG, PNG, WEBP ou GIF.',
                         maxSizeMessage: 'L\'image ne doit pas dépasser {{ limit }} {{ suffix }}.',
+                        maxPixelsMessage: 'Image trop grande ({{ width }} × {{ height }} pixels) : 25 mégapixels maximum.',
+                        sizeNotDetectedMessage: 'Impossible de lire cette image, essaie avec un autre fichier.',
                     ),
                 ],
             ])

@@ -50,7 +50,9 @@ class ResetPasswordController extends AbstractController
         AccountMailer $mailer,
         #[Autowire(service: 'limiter.password_reset_request')] RateLimiterFactoryInterface $requestLimiter
     ): Response {
-        $form = $this->createForm(ResetPasswordRequestFormType::class);
+        // Depuis « Modifier mon profil » : l'adresse du compte connecté est déjà remplie
+        $user = $this->getUser();
+        $form = $this->createForm(ResetPasswordRequestFormType::class, $user instanceof User ? ['email' => $user->getEmail()] : null);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && !$requestLimiter->create($request->getClientIp())->consume()->isAccepted()) {

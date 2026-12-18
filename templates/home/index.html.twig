@@ -16,9 +16,9 @@
 
 			<div class="home-head__side">
 				{% if query %}
-					<p class="eyebrow">{{ '%02d'|format(reviews|length) }} entrée{{ reviews|length > 1 ? 's' }} pour « {{ query }} »</p>
+					<p class="eyebrow">{{ '%02d'|format(total) }} entrée{{ total > 1 ? 's' }} pour « {{ query }} »</p>
 				{% else %}
-					<p class="eyebrow">{{ '%02d'|format(reviews|length) }} entrée{{ reviews|length > 1 ? 's' }} · triées par date</p>
+					<p class="eyebrow">{{ '%02d'|format(total) }} entrée{{ total > 1 ? 's' }} · triées par date</p>
 				{% endif %}
 
 				<form action="{{ path('app_home') }}" method="get" class="search-compact" role="search">

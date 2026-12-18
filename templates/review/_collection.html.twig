@@ -1,6 +1,7 @@
 {#
     Critiques en grille (cartes) ou en liste (lignes), avec le choix de l'affichage. Paramètres : reviews, view ('grid' | 'list'),
-    countdown (numéros du plus récent au plus ancien, sinon numéro de la critique), showAuthor (mode liste), pinnedAlbumIds, highlight.
+    countdown (numéros du plus récent au plus ancien, sinon numéro de la critique), showAuthor (mode liste), pinnedAlbumIds, highlight,
+    nextCursor (position de la suite : affiche « Voir plus de critiques »).
     app.js remplace le contenu de [data-review-view] au changement de mode ; sans JS, les liens rechargent la page.
 #}
 {% set params = app.request.attributes.get('_route_params')|merge(q|default('') ? { q: q } : {}) %}
@@ -32,5 +33,12 @@
                 {{ include('review/_review_card.html.twig', { no: countdown|default(false) ? reviews|length - loop.index0 : review.id }) }}
             {% endfor %}
         </div>
+    {% endif %}
+
+    {# Suite du fil : app.js l'ajoute sous les critiques affichées ; sans JS, le lien ouvre les critiques suivantes #}
+    {% if nextCursor|default(null) %}
+        <p class="load-more">
+            <a href="{{ path(app.request.attributes.get('_route'), params|merge({ after: nextCursor })) }}" class="btn" data-load-more rel="nofollow">Voir plus de critiques</a>
+        </p>
     {% endif %}
 </div>

@@ -16,7 +16,11 @@
         </p>
 
         <div class="register-footer-link">
-            <a href="{{ path('app_login') }}">Retour à la connexion</a>
+            {% if app.user %}
+                <a href="{{ path('app_profile_edit') }}">Retour à mon profil</a>
+            {% else %}
+                <a href="{{ path('app_login') }}">Retour à la connexion</a>
+            {% endif %}
         </div>
     </div>
 </div>

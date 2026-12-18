@@ -185,6 +185,14 @@ document.addEventListener('DOMContentLoaded', () => {
             loadModalContent('/modal/pin');
             return;
         }
+        // Paramètres du compte : le <details> s'ouvre après le clic, on place alors le curseur dans le premier champ
+        const rowSummary = e.target.closest('.settings-row > summary');
+        if (rowSummary) {
+            requestAnimationFrame(() => {
+                if (rowSummary.parentElement.open) rowSummary.parentElement.querySelector('.form-input')?.focus();
+            });
+            return;
+        }
         const btnPinsToggle = e.target.closest('[data-pins-toggle]');
         if (btnPinsToggle) {
             const open = btnPinsToggle.closest('.pins-section').classList.toggle('is-open');
@@ -215,6 +223,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (viewLink && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
             e.preventDefault();
             if (!viewLink.hasAttribute('aria-current')) switchReviewView(viewLink.href);
+            return;
+        }
+
+        // --- 3.4 quater. « Voir plus de critiques » ---
+        const moreLink = e.target.closest('[data-load-more]');
+        if (moreLink && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+            e.preventDefault();
+            loadMoreReviews(moreLink);
             return;
         }
 
@@ -613,6 +629,12 @@ document.addEventListener('DOMContentLoaded', () => {
             img.alt = 'Aperçu de la nouvelle photo';
             img.addEventListener('load', () => {
                 if (!input.files || input.files[0] !== file) return; // un autre fichier a été choisi entre-temps
+                const maxPixels = Number(input.dataset.maxPixels);
+                if (maxPixels && img.naturalWidth * img.naturalHeight > maxPixels) {
+                    input.value = '';
+                    setAvatarHint(box, `Image trop grande (${img.naturalWidth} × ${img.naturalHeight} pixels) : ${maxPixels / 1e6} mégapixels maximum.`, true);
+                    return;
+                }
                 setAvatarPreview(box, img);
                 const removeBox = box.querySelector('[data-avatar-remove]');
                 if (removeBox) removeBox.checked = false;
@@ -665,6 +687,44 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.fonts) document.fonts.ready.then(initReadMore);
 
     // Grille ↔ liste : seules les critiques sont remplacées ; le serveur retient le choix (cookie)
+    // Ajoute la suite du fil sous les critiques déjà affichées, puis remplace le bouton (ou le retire à la fin)
+    async function loadMoreReviews(link) {
+        if (link.getAttribute('aria-busy') === 'true') return;
+        const LIST = '.reviews-grid, .disc-list';
+        const view = link.closest('[data-review-view]');
+        link.setAttribute('aria-busy', 'true');
+        link.classList.add('is-busy');
+        link.insertAdjacentHTML('afterbegin', '<span class="spinner" aria-hidden="true"></span>');
+        try {
+            const response = await fetch(link.href);
+            if (!response.ok) throw new Error('Erreur HTTP ' + response.status);
+            const next = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('[data-review-view]');
+            if (!view.isConnected) return; // affichage changé (grille / liste) entre-temps
+            const list = view.querySelector(LIST);
+            const added = next ? [...next.querySelector(LIST).children] : []; // vide : critiques supprimées entre-temps
+            if (added.length && added[0].tagName !== list.firstElementChild?.tagName) {
+                window.location.assign(link.href); // grille / liste changée dans un autre onglet
+                return;
+            }
+            list.append(...added);
+            const nextMore = next?.querySelector('.load-more');
+            if (nextMore) link.closest('.load-more').replaceWith(nextMore);
+            else link.closest('.load-more').remove();
+            initReadMore();
+            if (added.length) {
+                // Clavier et lecteur d'écran : on reprend à la première critique ajoutée, sans faire défiler la page
+                added[0].tabIndex = -1;
+                added[0].focus({ preventScroll: true });
+            }
+        } catch (err) {
+            console.error('Suite du fil :', err);
+            link.removeAttribute('aria-busy');
+            link.classList.remove('is-busy');
+            link.querySelector('.spinner')?.remove();
+            showToast('Connexion impossible : réessaie dans un instant.', 'error');
+        }
+    }
+
     async function switchReviewView(url) {
         const current = document.querySelector('[data-review-view]');
         if (!current || current.getAttribute('aria-busy') === 'true') return;

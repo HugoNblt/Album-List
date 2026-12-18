@@ -31,8 +31,6 @@ class AvatarUploader
             throw new \RuntimeException('Image illisible.');
         }
 
-        $source = $this->applyExifOrientation($source, $file);
-
         // Recadrage carré centré puis redimensionnement
         $width = imagesx($source);
         $height = imagesy($source);
@@ -43,6 +41,10 @@ class AvatarUploader
             0, 0, intdiv($width - $side, 2), intdiv($height - $side, 2),
             self::SIZE, self::SIZE, $side, $side
         );
+        imagedestroy($source);
+
+        // Après la réduction : tourner la photo d'origine doublerait la mémoire utilisée (le carré est centré, le résultat est le même)
+        $target = $this->applyExifOrientation($target, $file);
 
         if (!is_dir($this->avatarDir)) {
             mkdir($this->avatarDir, 0775, true);
@@ -51,7 +53,6 @@ class AvatarUploader
         $filename = bin2hex(random_bytes(12)) . '.webp';
         imagewebp($target, $this->avatarDir . '/' . $filename, 85);
 
-        imagedestroy($source);
         imagedestroy($target);
 
         return $filename;

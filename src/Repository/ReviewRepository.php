@@ -4,8 +4,10 @@ namespace App\Repository;
 
 use App\Entity\Review;
 use App\Entity\User;
+use App\Util\FeedCursor;
 use App\Util\SearchQuery;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -92,19 +94,44 @@ class ReviewRepository extends ServiceEntityRepository
     }
 
     /**
-     * Recherche globale dans toutes les critiques
+     * Fil de l'accueil (ou résultats de recherche), de la critique la plus récente à la plus ancienne.
+     *
+     * @param FeedCursor|null $cursor reprend juste après cette critique (null : début du fil)
      *
      * @return list<Review>
      */
-    public function search(string $query): array
+    public function findFeed(string $query, ?FeedCursor $cursor, int $limit): array
     {
-        return $this->createQueryBuilder('r')
-            ->leftJoin('r.album', 'a')
-            ->addSelect('a')
-            ->where('a.title LIKE :q OR a.artist LIKE :q OR r.content LIKE :q')
-            ->setParameter('q', SearchQuery::contains($query))
+        $qb = $this->feedQuery($query)
+            ->addSelect('a', 'u')
+            ->leftJoin('r.user', 'u')
             ->orderBy('r.createdAt', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->addOrderBy('r.id', 'DESC')
+            ->setMaxResults($limit);
+
+        if ($cursor) {
+            $qb->andWhere('r.createdAt < :date OR (r.createdAt = :date AND r.id < :id)')
+                ->setParameter('date', $cursor->createdAt)
+                ->setParameter('id', $cursor->id);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /** Nombre total de critiques du fil ou de la recherche. */
+    public function countFeed(string $query): int
+    {
+        return (int) $this->feedQuery($query)->select('COUNT(r.id)')->getQuery()->getSingleScalarResult();
+    }
+
+    private function feedQuery(string $query): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('r')->leftJoin('r.album', 'a');
+        if ($query !== '') {
+            $qb->andWhere('a.title LIKE :q OR a.artist LIKE :q OR r.content LIKE :q')
+                ->setParameter('q', SearchQuery::contains($query));
+        }
+
+        return $qb;
     }
 }
