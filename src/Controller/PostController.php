@@ -7,6 +7,7 @@ use App\Entity\Album;
 use App\Entity\Review;
 use App\Entity\User;
 use App\Form\ReviewType;
+use App\Service\PinnedAlbums;
 use App\Service\ReviewDrafts;
 use App\Util\SearchQuery;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -212,7 +213,7 @@ class PostController extends AbstractController
     }
 
     #[Route('/post/delete/{id}', name: 'app_post_delete', methods: ['POST'])]
-    public function delete(Review $review, Request $request, \Doctrine\ORM\EntityManagerInterface $em): Response
+    public function delete(Review $review, Request $request, \Doctrine\ORM\EntityManagerInterface $em, PinnedAlbums $pinnedAlbums): Response
     {
         if (!$this->getUser() || $this->getUser() !== $review->getUser()) {
             throw $this->createAccessDeniedException();
@@ -220,14 +221,25 @@ class PostController extends AbstractController
 
         $submittedToken = $request->request->get('_token');
         if ($this->isCsrfTokenValid('delete_review_' . $review->getId(), $submittedToken)) {
+            $user = $review->getUser();
+            $album = $review->getAlbum();
             $em->remove($review);
             $em->flush();
-            $this->addFlash('success', 'Critique supprimée.');
+            // Dernière critique de l'album : il n'a plus sa place parmi les albums épinglés
+            $unpinned = $album && $pinnedAlbums->removeIfNotReviewed($user, $album);
+            $this->addFlash('success', $unpinned ? 'Critique supprimée, album retiré des épinglés.' : 'Critique supprimée.');
         } else {
             $this->addFlash('error', 'La demande a expiré, recharge la page et réessaie.');
         }
 
         return $this->redirectToRoute('app_profile');
+    }
+
+    /** Critique entière, quand le texte ne tient pas dans la carte ou n'est pas affiché (mode liste). */
+    #[Route('/modal/review/{id}', name: 'app_modal_review', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function modalReview(Review $review): Response
+    {
+        return $this->render('post/_modal_review.html.twig', ['review' => $review]);
     }
 
     #[Route('/modal/history/{id}', name: 'app_modal_history', methods: ['GET'])]

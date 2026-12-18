@@ -1,0 +1,17 @@
+{# Critique entière (« Voir tout » sur les cartes, « Lire » en mode liste). Paramètre : review #}
+<div class="modal-album">
+    <img src="{{ review.album.coverImage|default(asset('images/cover-placeholder.svg')) }}" alt="Pochette de {{ review.album.title }}" class="cover">
+    <div>
+        <h4 class="modal-album-title">{{ review.album.title }}</h4>
+        <p class="modal-album-artist">{{ review.album.artist }}</p>
+        <p class="review-full__meta">
+            {%- if review.user %}<a href="{{ path('app_profile_show', { username: review.user.username }) }}">{{ review.user.username }}</a> · {% endif %}{{ review.createdAt|date('d/m/Y') -}}
+        </p>
+    </div>
+</div>
+<div class="review-full__rating">
+    <p class="rating-num"><strong>{{ review.rating }}</strong><span>/10</span></p>
+    {% include 'review/_stars.html.twig' with { rating: review.rating } only %}
+</div>
+{# tabindex : focus à l'ouverture, pour lire et faire défiler le texte au clavier #}
+<p class="review-full__text" tabindex="0">{{ review.content }}</p>

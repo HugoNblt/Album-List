@@ -38,6 +38,39 @@ class ReviewRepository extends ServiceEntityRepository
     }
 
     /**
+     * Dernière critique (révision) d'un utilisateur pour chaque album, la plus récente en premier.
+     *
+     * @param list<int>|null $albumIds limite la recherche à ces albums (null : tous)
+     *
+     * @return array<int, Review> indexé par identifiant d'album
+     */
+    public function findLatestByAlbum(User $user, ?array $albumIds = null): array
+    {
+        if ($albumIds === []) {
+            return [];
+        }
+
+        $qb = $this->createQueryBuilder('r')
+            ->addSelect('a')
+            ->join('r.album', 'a')
+            ->where('r.user = :user')
+            ->setParameter('user', $user)
+            ->orderBy('r.createdAt', 'DESC')
+            ->addOrderBy('r.id', 'DESC');
+        if ($albumIds !== null) {
+            $qb->andWhere('a.id IN (:albums)')->setParameter('albums', $albumIds);
+        }
+
+        $latest = [];
+        /** @var Review $review */
+        foreach ($qb->getQuery()->getResult() as $review) {
+            $latest[(int) $review->getAlbum()?->getId()] ??= $review;
+        }
+
+        return $latest;
+    }
+
+    /**
      * Statistiques d'un utilisateur : albums uniques (révisions exclues) et artistes différents
      *
      * @return array{albums: int, artists: int}

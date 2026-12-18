@@ -2,8 +2,11 @@
 
 namespace App\Controller;
 
+use App\Entity\User;
 use App\Repository\ReviewRepository;
 use App\Repository\UserRepository;
+use App\Service\PinnedAlbums;
+use App\Util\ReviewView;
 use App\Util\SearchQuery;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -16,7 +19,8 @@ class HomeController extends AbstractController
 public function index(
     Request $request, 
     ReviewRepository $reviewRepository, 
-    UserRepository $userRepository
+    UserRepository $userRepository,
+    PinnedAlbums $pinnedAlbums
 ): Response {
     $q = SearchQuery::normalize($request->query->get('q'));
 
@@ -29,11 +33,18 @@ public function index(
         $users = [];
     }
 
-    return $this->render('home/index.html.twig', [
+    $user = $this->getUser();
+
+    $response = $this->render('home/index.html.twig', [
+    'view' => ReviewView::resolve($request, 'home', ReviewView::GRID),
+    // Albums épinglés de l'utilisateur connecté : état du bouton « Épingler » sur ses critiques
+    'pinnedAlbumIds' => $user instanceof User ? $pinnedAlbums->albumIdsFor($user) : [],
     'reviews' => $reviews,
     'users' => $users,
     'q' => $q,
     'query' => $q, // 👈 Ajoute cette ligne si ton template attend "query"
 ]);
+
+    return ReviewView::remember($request, $response, 'home');
 }
 }
