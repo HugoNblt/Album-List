@@ -53,7 +53,8 @@ class EmailChangeTest extends AppWebTestCase
 
         $this->client->request('GET', '/profile/edit');
 
-        self::assertSelectorTextContains('.settings-section', 'alice@example.test');
+        self::assertSelectorTextContains('#adresse-email .settings-row__value', 'alice@example.test');
+        self::assertSelectorNotExists('details[open]', 'formulaires repliés par défaut');
         self::assertSelectorNotExists('.settings-pending');
     }
 
@@ -297,7 +298,7 @@ class EmailChangeTest extends AppWebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.email-form .form-error', 'Mot de passe incorrect');
+        self::assertSelectorTextContains('#adresse-email details[open] .email-form .form-error', 'Mot de passe incorrect');
         self::assertCount(0, $this->sentEmails());
         self::assertSame(0, $this->pendingCount());
     }

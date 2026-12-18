@@ -65,6 +65,31 @@ class ProfileTest extends AppWebTestCase
         unlink($avatar);
     }
 
+    /**
+     * Petit fichier annonçant des dimensions énormes : refusé avant d'être décompressé.
+     */
+    public function testAvatarWithHugeDimensionsIsRejected(): void
+    {
+        $user = $this->createUser();
+        $this->client->loginUser($user);
+
+        // En-tête PNG valide (6000 × 5000) sans les pixels : aucune mémoire consommée par le test
+        $header = 'IHDR' . pack('NNCCCCC', 6000, 5000, 8, 2, 0, 0, 0);
+        $photo = sys_get_temp_dir() . '/profil-geant.png';
+        file_put_contents($photo, "\x89PNG\r\n\x1a\n" . pack('N', 13) . $header . pack('N', crc32($header)));
+
+        $this->client->request('GET', '/profile/edit');
+        $this->client->submitForm('Enregistrer', [
+            'profile_form[avatarFile]' => new UploadedFile($photo, 'photo.png', 'image/png', null, true),
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.form-error', 'Image trop grande (6000 × 5000 pixels)');
+        $saved = $this->reload($user);
+        self::assertInstanceOf(User::class, $saved);
+        self::assertNull($saved->getAvatar());
+    }
+
     public function testUsernameAlreadyTakenIsRejected(): void
     {
         $this->createUser('pris');

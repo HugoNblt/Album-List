@@ -311,12 +311,14 @@ class ProfileController extends AbstractController
     }
 
     /**
+     * Ancre dans l'adresse d'envoi : le navigateur revient sur la bonne ligne, message d'erreur visible.
+     *
      * @return FormInterface<array<string, mixed>|null>
      */
     private function createEmailForm(): FormInterface
     {
         return $this->createForm(ChangeEmailFormType::class, null, [
-            'action' => $this->generateUrl('app_profile_email'),
+            'action' => $this->generateUrl('app_profile_email', ['_fragment' => 'adresse-email']),
         ]);
     }
 
@@ -326,7 +328,7 @@ class ProfileController extends AbstractController
     private function createPasswordForm(): FormInterface
     {
         return $this->createForm(ChangePasswordFormType::class, null, [
-            'action' => $this->generateUrl('app_profile_password'),
+            'action' => $this->generateUrl('app_profile_password', ['_fragment' => 'mot-de-passe']),
         ]);
     }
 
