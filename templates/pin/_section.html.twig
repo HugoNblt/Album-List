@@ -1,0 +1,105 @@
+{#
+    Section « Albums épinglés » du profil. Paramètres : user, pins, pinReviews (dernière critique par album),
+    maxPins, isOwner, highlight (« epingle-<id> » de l'album qui vient d'être épinglé ou modifié).
+    Le propriétaire voit les places libres (cartes « + ») et les boutons d'ordre ; les visiteurs, seulement les albums.
+#}
+{# Mobile : section repliée par défaut (aperçu des pochettes), dépliée quand un album vient d'être épinglé ou modifié #}
+{% set isOpen = highlight starts with 'epingle-' %}
+<section class="pins-section{{ isOpen ? ' is-open' }}" id="albums-epingles" aria-labelledby="pins-title">
+    <div class="section-head pins-head">
+        <h2 class="section-title section-title--sm" id="pins-title">Albums épinglés</h2>
+        <div class="pins-head__side">
+            {% if isOwner %}
+                <p class="eyebrow">{{ '%02d'|format(pins|length) }} / {{ '%02d'|format(maxPins) }}</p>
+            {% endif %}
+            <button type="button" class="pins-toggle" data-pins-toggle aria-expanded="{{ isOpen ? 'true' : 'false' }}" aria-controls="pin-list" aria-label="Détail des albums épinglés">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <ol class="pin-list" id="pin-list"{% if isOwner %} data-pin-list data-url="{{ path('app_pin_order') }}" data-token="{{ csrf_token('pin_order') }}"{% endif %}>
+        {% for pin in pins %}
+            {% set album = pin.album %}
+            {% set review = pinReviews[album.id]|default(null) %}
+            <li class="pin-card{{ highlight == 'epingle-' ~ pin.id ? ' is-highlighted' }}" id="epingle-{{ pin.id }}" data-pin-id="{{ pin.id }}" data-title="{{ album.title }}">
+                <div class="pin-card__cover">
+                    <img src="{{ album.coverImage|default(asset('images/cover-placeholder.svg')) }}" alt="" class="cover">
+                    {% if review %}
+                        {# Vers la critique, plus bas dans la page (profil complet si une recherche est en cours) #}
+                        <a href="{{ path('app_profile_show', { username: user.username }) }}#critique-{{ review.id }}" class="pin-card__link" tabindex="-1" aria-hidden="true"></a>
+                    {% endif %}
+                </div>
+                {# Mobile : pochettes seules, la fiche (#pin-modal) montre le texte et les actions #}
+                <button type="button" class="pin-card__open" data-pin-open aria-haspopup="dialog" aria-label="{{ album.title }}, {{ album.artist }}{{ review ? ', ' ~ review.rating ~ ' sur 10' }} : {{ pin.note ? 'lire le texte' : 'voir la fiche' }}">
+                    {# Invitation à toucher : version courte sur les petites pochettes (complément masqué en CSS) #}
+                    <span class="pin-card__cta">{{ pin.note ? 'Lire' : 'Voir' }}<span> {{ pin.note ? 'le texte' : 'la fiche' }}</span> →</span>
+                </button>
+                <div class="pin-card__head">
+                    <div class="pin-card__info">
+                        <h3 class="pin-card__title">{{ album.title }}</h3>
+                        <p class="pin-card__artist">{{ album.artist }}</p>
+                    </div>
+                    {% if review %}
+                        <p class="pin-card__rating"><strong>{{ review.rating }}</strong><span>/10</span></p>
+                    {% endif %}
+                </div>
+                {% if pin.note %}
+                    <p class="pin-card__note">{{ pin.note }}</p>
+                {% endif %}
+                {% if review %}
+                    <a href="{{ path('app_profile_show', { username: user.username }) }}#critique-{{ review.id }}" class="pin-card__review" aria-label="Voir la critique de {{ album.title }}">Voir la critique ↓</a>
+                {% endif %}
+                {% if isOwner %}
+                    <div class="pin-card__actions">
+                        <button type="button" class="owner-action" data-pin-move="-1" aria-label="Déplacer {{ album.title }} vers la gauche"{{ loop.first ? ' disabled' }}>←</button>
+                        <button type="button" class="owner-action" data-pin-move="1" aria-label="Déplacer {{ album.title }} vers la droite"{{ loop.last ? ' disabled' }}>→</button>
+                        <button type="button" class="owner-action" data-pin-album="{{ album.id }}" data-modal-title="Album épinglé" aria-label="Modifier l'album épinglé {{ album.title }}" aria-haspopup="dialog">Modifier</button>
+                    </div>
+                {% endif %}
+            </li>
+        {% endfor %}
+        {% if isOwner and pins|length < maxPins %}
+            {% for i in (pins|length + 1)..maxPins %}
+                <li class="pin-card pin-card--empty">
+                    <button type="button" class="pin-add" data-pin-picker aria-haspopup="dialog">
+                        <span class="pin-add__plus" aria-hidden="true">+</span>
+                        <span>Épingler un album</span>
+                    </button>
+                </li>
+            {% endfor %}
+        {% endif %}
+    </ol>
+    {% if isOwner %}
+        <p class="sr-only" aria-live="polite" data-pin-live></p>
+    {% endif %}
+
+    {% if pins is not empty %}
+        {# Fiche d'un album épinglé (mobile) : remplie par app.js à partir de la carte touchée #}
+        <dialog id="pin-modal" class="app-modal app-modal--compact" aria-labelledby="pin-sheet-title">
+            <div class="modal-header">
+                <h2>Album épinglé <span data-pin-sheet="position" aria-live="polite"></span></h2>
+                <button type="button" class="modal-close-btn" data-close-dialog="pin-modal" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+            <div class="modal-body pin-sheet">
+                <img src="{{ asset('images/cover-placeholder.svg') }}" alt="" class="cover" data-pin-sheet="cover">
+                <div class="pin-card__head">
+                    <div class="pin-card__info">
+                        <h3 class="pin-card__title" id="pin-sheet-title" data-pin-sheet="title"></h3>
+                        <p class="pin-card__artist" data-pin-sheet="artist"></p>
+                    </div>
+                    <p class="pin-card__rating"><strong data-pin-sheet="rating"></strong><span>/10</span></p>
+                </div>
+                <p class="pin-card__note" data-pin-sheet="note"></p>
+                <a href="#" class="btn btn--accent" data-pin-sheet="link" data-close-dialog="pin-modal">Voir la critique ↓</a>
+                {% if isOwner %}
+                    <div class="pin-card__actions">
+                        <button type="button" class="owner-action" data-pin-move="-1" aria-label="Avancer d'une place">←</button>
+                        <button type="button" class="owner-action" data-pin-move="1" aria-label="Reculer d'une place">→</button>
+                        <button type="button" class="owner-action" data-pin-sheet="edit" data-pin-album="" data-modal-title="Album épinglé" aria-haspopup="dialog">Modifier</button>
+                    </div>
+                {% endif %}
+            </div>
+        </dialog>
+    {% endif %}
+</section>

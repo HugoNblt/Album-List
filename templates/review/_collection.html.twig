@@ -1,0 +1,44 @@
+{#
+    Critiques en grille (cartes) ou en liste (lignes), avec le choix de l'affichage. Paramètres : reviews, view ('grid' | 'list'),
+    countdown (numéros du plus récent au plus ancien, sinon numéro de la critique), showAuthor (mode liste), pinnedAlbumIds, highlight,
+    nextCursor (position de la suite : affiche « Voir plus de critiques »).
+    app.js remplace le contenu de [data-review-view] au changement de mode ; sans JS, les liens rechargent la page.
+#}
+{% set params = app.request.attributes.get('_route_params')|merge(q|default('') ? { q: q } : {}) %}
+<div data-review-view>
+    <div class="view-bar">
+        <div class="view-switch" role="group" aria-label="Affichage des critiques">
+            <a href="{{ path(app.request.attributes.get('_route'), params|merge({ view: 'grid' })) }}" class="view-switch__btn" data-view-link rel="nofollow"{{ view == 'grid' ? ' aria-current="true"' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+                Grille
+            </a>
+            <a href="{{ path(app.request.attributes.get('_route'), params|merge({ view: 'list' })) }}" class="view-switch__btn" data-view-link rel="nofollow"{{ view == 'list' ? ' aria-current="true"' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                Liste
+            </a>
+        </div>
+    </div>
+
+    {% if view == 'list' %}
+        <ol class="disc-list">
+            {% for review in reviews %}
+                {% if review.album %}
+                    {{ include('review/_review_row.html.twig', { no: countdown|default(false) ? reviews|length - loop.index0 : review.id }) }}
+                {% endif %}
+            {% endfor %}
+        </ol>
+    {% else %}
+        <div class="reviews-grid">
+            {% for review in reviews %}
+                {{ include('review/_review_card.html.twig', { no: countdown|default(false) ? reviews|length - loop.index0 : review.id }) }}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {# Suite du fil : app.js l'ajoute sous les critiques affichées ; sans JS, le lien ouvre les critiques suivantes #}
+    {% if nextCursor|default(null) %}
+        <p class="load-more">
+            <a href="{{ path(app.request.attributes.get('_route'), params|merge({ after: nextCursor })) }}" class="btn" data-load-more rel="nofollow">Voir plus de critiques</a>
+        </p>
+    {% endif %}
+</div>

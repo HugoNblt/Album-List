@@ -1,0 +1,5 @@
+{# Aspect de bouton dans un <summary> : « Modifier » replié, « Fermer » déplié (CSS). Paramètres : label, danger #}
+<span class="btn{{ danger|default(false) ? ' btn--danger' }} settings-row__toggle">
+    <span class="settings-row__when-closed">{{ label }}</span>
+    <span class="settings-row__when-open">Fermer</span>
+</span>

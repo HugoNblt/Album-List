@@ -53,6 +53,11 @@
             </div>
         </section>
 
+        {# Albums épinglés : masqués aux visiteurs tant qu'il n'y en a aucun #}
+        {% if isOwner or pins is not empty %}
+            {{ include('pin/_section.html.twig') }}
+        {% endif %}
+
         {# Brouillons : visibles uniquement par le propriétaire #}
         {% if drafts is not empty %}
             <section class="drafts-section" id="brouillons" aria-labelledby="drafts-title">
@@ -97,54 +102,7 @@
                 {% endif %}
             </div>
         {% else %}
-            <ol class="disc-list">
-                {% for review in rows %}
-                    {% set revisionCount = review.album.reviews|filter(r => r.user and r.user.id == user.id)|length %}
-                    <li class="disc-row{{ highlight == 'critique-' ~ review.id ? ' is-highlighted' }}" id="critique-{{ review.id }}">
-                        <span class="disc-row__no">N°{{ '%03d'|format(rows|length - loop.index0) }}</span>
-                        <img src="{{ review.album.coverImage|default(asset('images/cover-placeholder.svg')) }}" alt="Pochette de {{ review.album.title }}" class="cover" loading="lazy">
-                        <div class="disc-row__info">
-                            <h2 class="disc-row__title">{{ review.album.title }}</h2>
-                            <p class="disc-row__artist">{{ review.album.artist }}</p>
-                            <p class="disc-row__date">{{ review.createdAt|date('d/m/Y') }}</p>
-                        </div>
-                        <div class="disc-row__rating">
-                            <strong>{{ review.rating }}</strong>
-                            {% include 'review/_stars.html.twig' with { rating: review.rating, size: 'lg' } only %}
-                        </div>
-                        <div class="disc-row__actions">
-                            <div class="disc-row__bar">
-                            {% set isLiked = app.user and review.isLikedByUser(app.user) %}
-                            <button type="button" class="like-btn {{ isLiked ? 'is-liked' }}" data-url="{{ path('app_review_like', { id: review.id }) }}" aria-label="J'aime" aria-pressed="{{ isLiked ? 'true' : 'false' }}">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="{{ isLiked ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="heart-icon" aria-hidden="true">
-                                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-                                </svg>
-                                <span class="like-count">{{ review.likes|length }}</span>
-                            </button>
-                            {% if revisionCount > 1 %}
-                                <button type="button" class="history-link btn-history-review" data-id="{{ review.id }}">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>
-                                    Historique · {{ revisionCount }}
-                                </button>
-                            {% endif %}
-                            {% if review.album.spotifyId %}
-                                <a href="https://open.spotify.com/album/{{ review.album.spotifyId }}" target="_blank" rel="noopener noreferrer" class="btn btn--accent btn-listen" data-listen data-spotify-id="{{ review.album.spotifyId }}" data-title="{{ review.album.title }}" data-artist="{{ review.album.artist }}" aria-haspopup="dialog">▶ Écouter</a>
-                            {% endif %}
-                            </div>
-                            {% if isOwner %}
-                                <div class="owner-actions">
-                                    <button type="button" class="owner-action btn-choose-album" data-spotify-id="{{ review.album.spotifyId }}">+ Révision</button>
-                                    <button type="button" class="owner-action btn-edit-review" data-id="{{ review.id }}">Modifier</button>
-                                    <form action="{{ path('app_post_delete', {id: review.id}) }}" method="post" data-confirm="Supprimer cette critique ?">
-                                        <input type="hidden" name="_token" value="{{ csrf_token('delete_review_' ~ review.id) }}">
-                                        <button type="submit" class="owner-action owner-action--danger">Supprimer</button>
-                                    </form>
-                                </div>
-                            {% endif %}
-                        </div>
-                    </li>
-                {% endfor %}
-            </ol>
+            {{ include('review/_collection.html.twig', { reviews: rows, countdown: true, showAuthor: false }) }}
         {% endif %}
     </div>
 {% endblock %}

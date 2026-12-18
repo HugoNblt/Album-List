@@ -12,8 +12,10 @@ use App\Service\AccountDeleter;
 use App\Service\AccountMailer;
 use App\Service\AvatarUploader;
 use App\Service\EmailChangeManager;
+use App\Service\PinnedAlbums;
 use App\Service\PlaceholderEmailChecker;
 use App\Service\ReviewDrafts;
+use App\Util\ReviewView;
 use App\Util\SearchQuery;
 use App\Util\TextSanitizer;
 use Doctrine\ORM\EntityManagerInterface;
@@ -309,12 +311,14 @@ class ProfileController extends AbstractController
     }
 
     /**
+     * Ancre dans l'adresse d'envoi : le navigateur revient sur la bonne ligne, message d'erreur visible.
+     *
      * @return FormInterface<array<string, mixed>|null>
      */
     private function createEmailForm(): FormInterface
     {
         return $this->createForm(ChangeEmailFormType::class, null, [
-            'action' => $this->generateUrl('app_profile_email'),
+            'action' => $this->generateUrl('app_profile_email', ['_fragment' => 'adresse-email']),
         ]);
     }
 
@@ -324,7 +328,7 @@ class ProfileController extends AbstractController
     private function createPasswordForm(): FormInterface
     {
         return $this->createForm(ChangePasswordFormType::class, null, [
-            'action' => $this->generateUrl('app_profile_password'),
+            'action' => $this->generateUrl('app_profile_password', ['_fragment' => 'mot-de-passe']),
         ]);
     }
 
@@ -395,7 +399,8 @@ class ProfileController extends AbstractController
         #[MapEntity(mapping: ['username' => 'username'])] User $user,
         Request $request,
         ReviewRepository $reviewRepository,
-        ReviewDrafts $reviewDrafts
+        ReviewDrafts $reviewDrafts,
+        PinnedAlbums $pinnedAlbums
     ): Response {
         $q = SearchQuery::normalize($request->query->get('q'));
 
@@ -403,13 +408,24 @@ class ProfileController extends AbstractController
             ? $reviewRepository->searchInUserReviews($user, $q)
             : $reviewRepository->findBy(['user' => $user], ['createdAt' => 'DESC']);
 
-        return $this->render('profile/index.html.twig', [
+        $pins = $pinnedAlbums->listFor($user);
+        $pinnedAlbumIds = array_map(static fn ($pin) => (int) $pin->getAlbum()->getId(), $pins);
+
+        $response = $this->render('profile/index.html.twig', [
+            'view' => ReviewView::resolve($request, 'profile', ReviewView::LIST),
             'user' => $user,
+            'pins' => $pins,
+            'pinnedAlbumIds' => $pinnedAlbumIds,
+            // Note affichée sous la pochette : celle de la dernière révision, même pendant une recherche
+            'pinReviews' => $reviewRepository->findLatestByAlbum($user, $pinnedAlbumIds),
+            'maxPins' => PinnedAlbums::MAX_PER_USER,
             'reviews' => $reviews,
             'q' => $q,
             'stats' => $reviewRepository->getUserStats($user),
             // Brouillons : visibles uniquement par le propriétaire du profil
             'drafts' => $this->getUser() instanceof User && $this->getUser()->getId() === $user->getId() ? $reviewDrafts->listFor($user) : [],
         ]);
+
+        return ReviewView::remember($request, $response, 'profile');
     }
 }

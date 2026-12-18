@@ -1,0 +1,23 @@
+{# Choix de l'album à épingler. Paramètres : reviews (dernière critique par album non épinglé), hasReviews #}
+{% if reviews is not empty %}
+    <p class="modal-intro">Choisis un album parmi tes critiques.</p>
+    <div class="modal-results">
+        {% for review in reviews %}
+            <div class="modal-result">
+                <img src="{{ review.album.coverImage|default(asset('images/cover-placeholder.svg')) }}" alt="" class="cover" loading="lazy">
+                <div class="modal-result-info">
+                    <strong>{{ review.album.title }}</strong>
+                    <small>{{ review.album.artist }} · {{ review.rating }}/10</small>
+                </div>
+                <button type="button" class="btn btn--accent" data-pin-album="{{ review.album.id }}" data-pin-from-picker data-modal-title="Épingler l'album" aria-label="Choisir {{ review.album.title }}">Choisir</button>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <p class="modal-intro">
+        {{ hasReviews
+            ? 'Tous les albums que tu as critiqués sont déjà épinglés. Écris une nouvelle critique pour en épingler un autre.'
+            : 'Tu pourras épingler un album dès que tu auras écrit sa critique.' }}
+    </p>
+    <button type="button" id="btn-back-search" class="btn btn--accent">+ Écrire une critique</button>
+{% endif %}

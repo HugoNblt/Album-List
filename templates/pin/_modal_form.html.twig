@@ -1,0 +1,56 @@
+{#
+    Épingler un album ou modifier son texte. Paramètres : album, pin (null : pas encore épinglé), replaceable (épingles
+    à remplacer quand toutes les places sont prises), maxPins, maxLength, fromPicker (bouton « Retour » vers la liste).
+#}
+<div class="modal-album">
+    <img src="{{ album.coverImage ?: asset('images/cover-placeholder.svg') }}" alt="Pochette de {{ album.title }}" class="cover">
+    <div>
+        {% if album.releaseYear %}
+            <p class="eyebrow">{{ album.releaseYear }} · Album</p>
+        {% endif %}
+        <h4 class="modal-album-title">{{ album.title }}</h4>
+        <p class="modal-album-artist">{{ album.artist }}</p>
+    </div>
+</div>
+
+<form method="post" action="{{ path('app_modal_pin', { id: album.id }) }}" id="modal-pin-form" class="pin-form">
+    <input type="hidden" name="_token" value="{{ csrf_token('pin_album') }}">
+
+    {% if replaceable is not empty %}
+        <fieldset class="pin-replace">
+            <legend>Tes {{ maxPins }} places sont prises. Quel album remplacer ?</legend>
+            {% for other in replaceable %}
+                <label class="pin-replace__option">
+                    <input type="radio" name="replace" value="{{ other.id }}" required>
+                    <img src="{{ other.album.coverImage|default(asset('images/cover-placeholder.svg')) }}" alt="" class="cover">
+                    <span class="modal-result-info">
+                        <strong>{{ other.album.title }}</strong>
+                        <small>{{ other.album.artist }}</small>
+                    </span>
+                </label>
+            {% endfor %}
+            <p class="form-hint">L'album remplacé et son texte quittent la section, sa critique reste en ligne.</p>
+        </fieldset>
+    {% endif %}
+
+    <div class="modal-field">
+        <label for="pin-note" class="eyebrow">Ce qui rend cet album spécial (facultatif)</label>
+        <textarea id="pin-note" name="note" rows="4" maxlength="{{ maxLength }}" placeholder="Un souvenir, un morceau, une époque…" data-char-count="true" aria-describedby="pin-note-count">{{ pin ? pin.note }}</textarea>
+        <div class="field-meta">
+            <span class="char-count" id="pin-note-count"><span data-char-count-value>{{ pin ? pin.note|length : 0 }}</span> / {{ maxLength }}<span class="sr-only"> caractères</span></span>
+            <span class="sr-only" aria-live="polite" data-char-count-live></span>
+        </div>
+    </div>
+
+    <div class="modal-actions">
+        {% if fromPicker %}
+            <button type="button" class="btn" data-pin-picker>← Retour</button>
+        {% else %}
+            <button type="button" class="btn" data-close-dialog="review-modal">Annuler</button>
+        {% endif %}
+        {% if pin %}
+            <button type="submit" name="unpin" value="1" class="btn btn--danger" data-busy-label="Retrait…" formnovalidate data-confirm="Retirer « {{ album.title }} » de tes albums épinglés ?">Retirer</button>
+        {% endif %}
+        <button type="submit" class="btn btn--accent" data-busy-label="Enregistrement…">{{ pin ? 'Enregistrer' : 'Épingler' }}</button>
+    </div>
+</form>
