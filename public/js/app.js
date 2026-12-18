@@ -177,6 +177,47 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        // --- 3.4 bis. Albums épinglés : choisir un album (carte « + »), épingler / modifier, changer l'ordre ---
+        const btnPinPicker = e.target.closest('[data-pin-picker]');
+        if (btnPinPicker && reviewModal) {
+            if (modalTitle) modalTitle.innerText = 'Épingler un album';
+            openModal(reviewModal);
+            loadModalContent('/modal/pin');
+            return;
+        }
+        const btnPinsToggle = e.target.closest('[data-pins-toggle]');
+        if (btnPinsToggle) {
+            const open = btnPinsToggle.closest('.pins-section').classList.toggle('is-open');
+            btnPinsToggle.setAttribute('aria-expanded', String(open));
+            return;
+        }
+        const btnPinOpen = e.target.closest('[data-pin-open]');
+        if (btnPinOpen && pinModal) {
+            openPinSheet(btnPinOpen.closest('[data-pin-id]'));
+            return;
+        }
+        const btnPin = e.target.closest('[data-pin-album]');
+        if (btnPin && reviewModal) {
+            if (pinModal?.contains(btnPin)) closeModal(pinModal);
+            if (modalTitle) modalTitle.innerText = btnPin.dataset.modalTitle;
+            openModal(reviewModal);
+            loadModalContent(`/modal/pin/${btnPin.dataset.pinAlbum}${'pinFromPicker' in btnPin.dataset ? '?picker=1' : ''}`);
+            return;
+        }
+        const btnPinMove = e.target.closest('[data-pin-move]');
+        if (btnPinMove) {
+            movePin(btnPinMove);
+            return;
+        }
+
+        // --- 3.4 ter. Affichage en grille ou en liste (Ctrl / Cmd + clic : nouvel onglet, comme tout lien) ---
+        const viewLink = e.target.closest('[data-view-link]');
+        if (viewLink && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+            e.preventDefault();
+            if (!viewLink.hasAttribute('aria-current')) switchReviewView(viewLink.href);
+            return;
+        }
+
         // --- 3.5. « Écouter » : choix de la plateforme ---
         const btnListen = e.target.closest('[data-listen]');
         if (btnListen && listenModal) {
@@ -196,14 +237,12 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // --- 3.6. « Lire la suite » sur les cartes ---
-        const btnMore = e.target.closest('.review-card__more');
-        if (btnMore) {
-            const text = document.getElementById(btnMore.getAttribute('aria-controls'));
-            const expanded = btnMore.getAttribute('aria-expanded') === 'true';
-            if (text) text.classList.toggle('is-clamped', expanded);
-            btnMore.setAttribute('aria-expanded', String(!expanded));
-            btnMore.textContent = expanded ? 'Lire la suite ↓' : 'Réduire ↑';
+        // --- 3.6. Critique entière : « Voir tout » (cartes) et « Lire » (liste) ---
+        const btnRead = e.target.closest('[data-review-read]');
+        if (btnRead && reviewModal) {
+            if (modalTitle) modalTitle.innerText = 'Critique';
+            openModal(reviewModal);
+            loadModalContent(`/modal/review/${btnRead.dataset.reviewRead}`);
             return;
         }
 
@@ -272,8 +311,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Confirmation avant les actions destructrices (ex. suppression d'une critique)
-        if (e.target.dataset.confirm && !confirm(e.target.dataset.confirm)) {
+        // Confirmation avant les actions destructrices (ex. suppression d'une critique) : sur le formulaire ou le bouton cliqué
+        const confirmMessage = e.submitter?.dataset.confirm || e.target.dataset.confirm;
+        if (confirmMessage && !confirm(confirmMessage)) {
             e.preventDefault();
             return;
         }
@@ -296,6 +336,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             handleAjaxFormPost(e.target, submitter);
+        }
+
+        if (e.target.id === 'modal-pin-form') {
+            e.preventDefault();
+            handleAjaxFormPost(e.target, e.submitter || null);
         }
 
         // Formulaires classiques (connexion, profil, suppression…) : la page suivante se charge
@@ -366,8 +411,8 @@ document.addEventListener('DOMContentLoaded', () => {
         dialog.addEventListener('click', (e) => {
             const shouldClose = pressedOutside && e.target === dialog && isOutside(e);
             pressedOutside = false;
-            // Une critique en cours d'écriture ne se ferme jamais par un clic extérieur
-            if (shouldClose && !dialog.querySelector('.review-form')) {
+            // Un texte en cours d'écriture (critique, album épinglé) ne se ferme jamais par un clic extérieur
+            if (shouldClose && !dialog.querySelector('.review-form, .pin-form')) {
                 closeModal(dialog);
             }
         });
@@ -602,12 +647,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ==========================================
-    // 6. « LIRE LA SUITE » : bouton affiché seulement si le texte déborde
+    // 6. « VOIR TOUT » : bouton affiché seulement si le texte déborde
     // ==========================================
     function initReadMore() {
         document.querySelectorAll('.review-card__more').forEach((btn) => {
-            if (btn.getAttribute('aria-expanded') === 'true') return;
-            const text = document.getElementById(btn.getAttribute('aria-controls'));
+            const text = btn.previousElementSibling;
             btn.hidden = !text || text.scrollHeight <= text.clientHeight + 1;
         });
     }
@@ -619,6 +663,27 @@ document.addEventListener('DOMContentLoaded', () => {
         resizeTimer = setTimeout(initReadMore, 150);
     });
     if (document.fonts) document.fonts.ready.then(initReadMore);
+
+    // Grille ↔ liste : seules les critiques sont remplacées ; le serveur retient le choix (cookie)
+    async function switchReviewView(url) {
+        const current = document.querySelector('[data-review-view]');
+        if (!current || current.getAttribute('aria-busy') === 'true') return;
+        current.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Erreur HTTP ' + response.status);
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const next = page.querySelector('[data-review-view]');
+            if (!next) throw new Error('Critiques absentes de la réponse');
+            current.replaceWith(next);
+            next.querySelector('[data-view-link][aria-current]')?.focus({ preventScroll: true });
+            initReadMore();
+        } catch (err) {
+            console.error('Changement d\'affichage :', err);
+            current.removeAttribute('aria-busy');
+            showToast('Connexion impossible : l\'affichage n\'a pas changé.', 'error');
+        }
+    }
 
     // ==========================================
     // 6 bis. MISE EN AVANT : critique ou brouillon tout juste publié, modifié ou enregistré
@@ -632,6 +697,151 @@ document.addEventListener('DOMContentLoaded', () => {
         if (rect.top < top || rect.bottom > window.innerHeight) {
             highlighted.scrollIntoView({ block: 'center' });
         }
+    }
+
+    // ==========================================
+    // 6 bis-2. ORDRE DES ALBUMS ÉPINGLÉS (boutons ← → du profil)
+    // ==========================================
+    // Déplacement immédiat à l'écran ; l'ordre complet est envoyé après une courte pause (plusieurs clics = un envoi).
+    // Refus du serveur : retour au dernier ordre enregistré.
+    const pinList = document.querySelector('.pin-list');
+    const pinModal = document.getElementById('pin-modal');
+    let pinSheetCard = null; // carte affichée dans la fiche (mobile)
+    const pinCards = () => [...pinList.querySelectorAll('[data-pin-id]')];
+    let savedPinOrder = pinList ? pinCards() : [];
+    let pinOrderTimer;
+    let pinOrderSaving = false;
+
+    function syncPinButtons() {
+        const cards = pinCards();
+        cards.forEach((card, i) => {
+            card.querySelector('[data-pin-move="-1"]').disabled = i === 0;
+            card.querySelector('[data-pin-move="1"]').disabled = i === cards.length - 1;
+        });
+        syncPinSheet();
+    }
+
+    // Place de l'album dans la fiche ouverte : « 2 / 4 » et flèches utilisables
+    function syncPinSheet() {
+        if (!pinModal || !pinSheetCard) return;
+        const cards = pinCards();
+        const index = cards.indexOf(pinSheetCard);
+        pinModal.querySelector('[data-pin-sheet="position"]').textContent = `${index + 1} / ${cards.length}`;
+        pinModal.querySelectorAll('[data-pin-move]').forEach((button) => {
+            button.disabled = !cards[index + Number(button.dataset.pinMove)];
+        });
+    }
+
+    // Fiche d'un album épinglé (mobile) : reprend le contenu de la carte touchée
+    function openPinSheet(card) {
+        pinSheetCard = card;
+        const part = (name) => pinModal.querySelector(`[data-pin-sheet="${name}"]`);
+        const text = (selector) => card.querySelector(selector)?.textContent.trim() || '';
+
+        part('cover').src = card.querySelector('.cover').src;
+        part('title').textContent = card.dataset.title;
+        part('artist').textContent = text('.pin-card__artist');
+        part('rating').textContent = text('.pin-card__rating strong');
+        part('rating').parentElement.hidden = !part('rating').textContent;
+        part('note').textContent = text('.pin-card__note');
+        part('note').hidden = !part('note').textContent;
+        const link = card.querySelector('.pin-card__link');
+        part('link').hidden = !link;
+        if (link) part('link').href = link.href;
+        if (part('edit')) part('edit').dataset.pinAlbum = card.querySelector('[data-pin-album]').dataset.pinAlbum;
+
+        syncPinSheet();
+        openModal(pinModal);
+    }
+
+    function movePin(button) {
+        // Boutons de la carte (ordinateur) ou de la fiche ouverte (mobile)
+        const card = button.closest('[data-pin-id]') || pinSheetCard;
+        const cards = pinCards();
+        const direction = Number(button.dataset.pinMove);
+        const neighbour = cards[cards.indexOf(card) + direction];
+        if (!neighbour) return;
+
+        if (direction < 0) neighbour.before(card); else neighbour.after(card);
+        syncPinButtons();
+        // Le déplacement fait perdre le focus ; en bout de liste, il passe au bouton opposé
+        const inSheet = pinModal?.contains(button);
+        (button.disabled ? (inSheet ? pinModal : card).querySelector(`[data-pin-move="${-direction}"]`) : button).focus({ preventScroll: true });
+        if (!inSheet) card.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+        const live = document.querySelector('[data-pin-live]');
+        if (live) live.textContent = `${card.dataset.title} : position ${pinCards().indexOf(card) + 1} sur ${cards.length}.`;
+
+        clearTimeout(pinOrderTimer);
+        pinOrderTimer = setTimeout(savePinOrder, 500);
+    }
+
+    async function savePinOrder(leaving = false) {
+        clearTimeout(pinOrderTimer);
+        // Un seul envoi à la fois : la suite est envoyée à la fin de l'envoi en cours (sauf si la page se ferme)
+        if (pinOrderSaving && !leaving) return;
+        const order = pinCards();
+        if (!pinOrderSaving && order.every((card, i) => card === savedPinOrder[i])) return;
+
+        pinOrderSaving = true;
+        let refusal = null;
+        try {
+            const body = new FormData();
+            order.forEach((card) => body.append('ids[]', card.dataset.pinId));
+            const response = await fetch(pinList.dataset.url, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': pinList.dataset.token },
+                body,
+                keepalive: true,
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                refusal = data.error || 'Le nouvel ordre n\'a pas pu être enregistré, réessaie.';
+            }
+        } catch (err) {
+            refusal = 'Connexion impossible : le nouvel ordre n\'a pas été enregistré.';
+        }
+        pinOrderSaving = false;
+
+        if (refusal) {
+            pinList.prepend(...savedPinOrder);
+            syncPinButtons();
+            if (pinModal?.open) closeModal(pinModal); // le message serait caché derrière la fiche
+            showToast(refusal, 'error');
+            return;
+        }
+        savedPinOrder = order;
+        savePinOrder(); // déplacements faits pendant l'envoi
+    }
+
+    // Page quittée juste après un déplacement : l'ordre part tout de suite
+    if (pinList?.dataset.url) window.addEventListener('pagehide', () => savePinOrder(true));
+
+    // ==========================================
+    // 6 bis-3. EN-TÊTE MOBILE : masqué en descendant, de retour dès qu'on remonte
+    // ==========================================
+    // La classe n'a d'effet que sous 768px (CSS).
+    const siteHeader = document.querySelector('.site-header');
+    if (siteHeader) {
+        const THRESHOLD = 8; // petits tremblements du doigt ignorés
+        // Position bornée à la page : le rebond d'iOS en haut et en bas ne compte pas comme un changement de sens
+        const scrollPosition = () => Math.min(
+            Math.max(0, window.scrollY),
+            Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+        );
+        let lastY = scrollPosition();
+
+        window.addEventListener('scroll', () => {
+            const y = scrollPosition();
+            if (y <= siteHeader.offsetHeight) {
+                siteHeader.classList.remove('is-hidden'); // haut de page : toujours visible
+            } else if (Math.abs(y - lastY) < THRESHOLD) {
+                return;
+            } else {
+                siteHeader.classList.toggle('is-hidden', y > lastY);
+            }
+            lastY = y;
+        }, { passive: true });
     }
 
     // ==========================================
@@ -683,8 +893,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function focusFirst(container) {
         if (!container) return;
         const target = container.querySelector('.star-picker__half[tabindex="0"], input:not([type="hidden"]), textarea, select')
+            || container.querySelector('.review-full__text')
             || container.querySelector('a[href], button:not([disabled]), [tabindex="0"]');
-        if (target) target.focus();
+        // Critique entière : le focus ne doit pas faire défiler la modale au-delà de la pochette
+        if (target) target.focus({ preventScroll: target.matches('.review-full__text') });
     }
 
     const VERDICTS = ['', 'À fuir', 'À fuir', 'Bof', 'Bof', 'Correct', 'Correct', 'Solide', 'Solide', 'Indispensable', "Chef-d'œuvre"];
@@ -804,7 +1016,8 @@ document.addEventListener('DOMContentLoaded', () => {
         buttons.forEach((b) => { b.disabled = busy; });
         if (!submit) return;
         if (busy) {
-            const label = submit.classList.contains('btn-save-draft') ? 'Enregistrement…' : 'Publication…';
+            const label = submit.dataset.busyLabel
+                || (submit.classList.contains('btn-save-draft') ? 'Enregistrement…' : 'Publication…');
             submit.dataset.label = submit.textContent;
             submit.innerHTML = `<span class="spinner" aria-hidden="true"></span> ${label}`;
         } else if (submit.dataset.label) {

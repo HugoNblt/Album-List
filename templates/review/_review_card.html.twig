@@ -1,4 +1,4 @@
-<article class="review-card">
+<article class="review-card{{ highlight|default('') == 'critique-' ~ review.id ? ' is-highlighted' }}" id="critique-{{ review.id }}">
     {# Header : Utilisateur, date & numéro de fiche #}
     <div class="review-card__head">
         {% if review.user %}
@@ -15,7 +15,7 @@
                 {% endif %}
             </div>
         {% endif %}
-        <span class="review-card__no">N°{{ '%03d'|format(review.id) }}</span>
+        <span class="review-card__no">N°{{ '%03d'|format(no|default(review.id)) }}</span>
     </div>
 
     {# Bloc Album & Note #}
@@ -31,9 +31,9 @@
         </div>
     {% endif %}
 
-    {# Contenu de la review (tronqué, « Lire la suite » affiché par le JS si nécessaire) #}
+    {# Contenu de la review (tronqué, « Voir tout » affiché par le JS si nécessaire) #}
     <p class="review-card__text is-clamped" id="review-text-{{ review.id }}">{{ review.content }}</p>
-    <button type="button" class="review-card__more" aria-expanded="false" aria-controls="review-text-{{ review.id }}" hidden>Lire la suite ↓</button>
+    <button type="button" class="review-card__more" data-review-read="{{ review.id }}" aria-haspopup="dialog" hidden>Voir tout →</button>
 
     {# Calcul sécurisé de l'historique (compatible Entités & Tableaux de recherche) #}
     {% set userReviewsCount = 0 %}
@@ -77,6 +77,9 @@
 
         {% if app.user and review.user == app.user %}
             <div class="owner-actions">
+                {% if review.album %}
+                    {{ include('pin/_button.html.twig', { album: review.album, pinnedAlbumIds: pinnedAlbumIds|default([]) }, with_context: false) }}
+                {% endif %}
                 <button type="button" class="owner-action btn-choose-album" data-spotify-id="{{ review.album ? review.album.spotifyId : '' }}">+ Révision</button>
                 <button type="button" class="owner-action btn-edit-review" data-id="{{ review.id }}">Modifier</button>
                 <form action="{{ path('app_post_delete', {id: review.id}) }}" method="post" data-confirm="Supprimer cette critique ?">

@@ -73,11 +73,7 @@
 					{% endif %}
 				</div>
 			{% else %}
-				<div class="reviews-grid">
-					{% for review in reviews %}
-						{% include 'review/_review_card.html.twig' with {'review': review} %}
-					{% endfor %}
-				</div>
+				{{ include('review/_collection.html.twig', { showAuthor: true }) }}
 			{% endif %}
 		</section>
 	</div>
